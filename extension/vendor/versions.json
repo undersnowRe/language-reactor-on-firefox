@@ -1,0 +1,28 @@
+[
+  {
+    "file": "jszip.js",
+    "url": "https://registry.npmjs.org/jszip/-/jszip-3.10.2.tgz",
+    "build": "Custom browser build from lib/index.js; see reviewer source archive.",
+    "sha256": "62be2dd5ee37e53adb991d0d7dc87da4d3e0ccae2088ff49dea7422a222929df"
+  },
+  {
+    "file": "JSZip-LICENSE.txt",
+    "url": "https://cdn.jsdelivr.net/npm/jszip@3.10.2/LICENSE.markdown",
+    "sha256": "566c953c6090b1218ca6217dd7359d45dde46581968586dc607d59a78af6a9c4"
+  },
+  {
+    "file": "sql-wasm.js",
+    "url": "https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/sql-wasm.js",
+    "sha256": "694ca5b36aa3e6e71f417819d7df390b65343665fcfa5c69015ca33d93d291b3"
+  },
+  {
+    "file": "sql-wasm.wasm",
+    "url": "https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/sql-wasm.wasm",
+    "sha256": "0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"
+  },
+  {
+    "file": "sql.js-LICENSE.txt",
+    "url": "https://cdn.jsdelivr.net/npm/sql.js@1.13.0/LICENSE",
+    "sha256": "60a3f6e4d7b29b4321359e683b36cf198d24f58e24582070f56e6fa89d5ee2be"
+  }
+]

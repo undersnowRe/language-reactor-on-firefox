@@ -1,1 +1,28 @@
-# language-reactor-on-firefox
+# RL Study 1.0.1 — Firefox review
+
+The extension directory contains the readable extension source and unchanged release assets. Two generated files are omitted. From this directory use Node.js 22+ with npm and Python 3.14. No accounts or API keys are needed to build.
+
+    npm ci
+    node build.cjs extension/vendor/jszip.js
+    python entities.py
+    python -c "import shutil; shutil.copyfile('entities.js','extension/src/entities.js'); shutil.make_archive('RL-Study-1.0.1','zip','extension')"
+
+Compare extracted files using SHA256SUMS. ZIP metadata and ordering can differ. The only build-time downloads are the locked npm packages. No build tool runs in the extension.
+
+## Library sources
+
+- JSZip 3.10.2, https://registry.npmjs.org/jszip/-/jszip-3.10.2.tgz and https://github.com/Stuk/jszip/tree/v3.10.2/lib . The readable browser bundle starts at lib/index.js. The upstream distribution includes a string-compiling setImmediate polyfill. The build uses schedule.mjs with function-only MessageChannel tasks, native promises and a browser stub for unused Node streams. The source packages remain unchanged. esbuild 0.25.12, https://github.com/evanw/esbuild/tree/v0.25.12 .
+- Pako 1.0.11, https://registry.npmjs.org/pako/-/pako-1.0.11.tgz and https://github.com/nodeca/pako/tree/1.0.11 . Included by JSZip.
+- pinyin-pro 3.29.5, https://registry.npmjs.org/pinyin-pro/-/pinyin-pro-3.29.5.tgz , dist/index.js packaged as vendor/pinyin.js. Source https://github.com/zh-lx/pinyin-pro/tree/v3.29.5 .
+- sql.js 1.13.0, https://registry.npmjs.org/sql.js/-/sql.js-1.13.0.tgz , dist/sql-wasm.js and dist/sql-wasm.wasm for local Anki SQLite files. Source https://github.com/sql-js/sql.js/tree/v1.13.0 .
+- entities.py serializes the HTML named character reference data from Python html.entities.html5 into a null-prototype table. Source https://github.com/python/cpython/blob/3.14/Lib/html/entities.py .
+
+## Data flow and testing
+
+The required categories are browsingActivity and websiteContent. The extension uses video URLs, identifiers and caption requests with YouTube and Netflix and their caption delivery hosts. YouTube translation is requested through its caption service. Netflix machine translation is opt-in via the settings selector and sends subtitle text and language codes to the user's local LibreTranslate server at http://127.0.0.1:5000/translate. No analytics or developer backend. Favorites, media, preferences and conversion history are local. Export opens source videos for playback and produces an APKG locally. Recorded media availability depends on the browser and content restrictions.
+
+Open a captioned YouTube video. Select English or Chinese and a target language in the gear menu. Check captions, pinyin, vocabulary, star, saved list and AP. The arrow opens the local library. Select a saved phrase with Japanese translation and export. Netflix requires an account. No Netflix credentials are needed for the YouTube flow.
+
+Optional local backup
+
+On Windows the optional nativeMessaging host org.rlstudy.backup writes local snapshots and WAV files to a user-selected directory. No Google API or OAuth is used. The user may sync that directory using desktop file sync software. Select local-only to skip native messaging. The separate native-helper directory is included only for review, not packaged into the Firefox extension. It uses Python 3.10+ with tkinter. Installation registers an HKCU Firefox NativeMessagingHosts key. See native-helper/README.txt.

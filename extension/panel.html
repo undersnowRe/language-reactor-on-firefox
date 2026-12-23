@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>保存されたフレーズ | RL Study</title><link rel="stylesheet" href="panel.css"><link rel="stylesheet" href="library.css"></head>
+<body>
+  <header><strong>RL Study</strong><span class="tab"><b>★</b> 保存されたフレーズ</span>
+    <a class="sourceLink" href="backup.html">☁ バックアップ</a><button id="prepare">↗　エクスポート</button></header>
+  <main>
+    <section id="library">
+      <div class="heading"><h2>保存されたフレーズ <small id="total"></small></h2><span id="selected"></span></div>
+      <div id="languages" role="group" aria-label="原文の言語"></div>
+      <div class="filters"><input type="search" id="findPhrase" placeholder="フレーズ・日本語訳・作品名を検索" aria-label="検索">
+      <select id="origin" aria-label="ソース"><option value="">すべてのソース</option></select>
+      <button id="order">日付 ↓</button></div>
+      <div class="columns"><input type="checkbox" id="checkVisible" aria-label="表示中の全件を選択"><span></span><span>フレーズ</span><span>日本語訳</span><span>ソース</span></div>
+      <div id="favorites"></div>
+    </section>
+    <dialog id="exportDialog" aria-labelledby="exportTitle">
+      <div class="heading"><h2 id="exportTitle">エクスポート</h2><button id="dismiss" aria-label="閉じる">×</button></div>
+      <h3>Anki（.apkg）</h3>
+      <label class="switch"><input id="fresh" type="checkbox"> 未書き出しのフレーズのみ</label>
+      <label class="switch"><input id="wasapi" type="checkbox"> WASAPIで録音（通知音を含むPC全体の音声）</label>
+      <label style="margin-left:12px">同期調整 <input id="offsetMs" type="number" min="-500" max="500" step="1" value="0" title="正の値で切り出し位置を後ろに移動"> ms</label>
+      <p id="recorderStatus" role="status"></p>
+      <details id="recorderHelp" hidden>
+        <summary>Windows で録音を始めるには</summary>
+        <ol>
+          <li>設定済みの方は下の「許可して再確認」を押してください。</li>
+          <li>初めての方は .NET 8 デスクトップ ランタイムをインストールし、拡張機能と一緒に配布された RL-Recorder-0.19.0.zip を右クリックして「すべて展開」を選びます。</li>
+          <li>展開したフォルダーの install.ps1 を右クリックして「PowerShell で実行」を選びます。管理者権限は不要です。</li>
+          <li>Firefox を再起動してこの画面を開き、下のボタンからネイティブメッセージングを許可します。「連携済み」と表示されたら上の録音にチェックを入れます。</li>
+        </ol>
+        <button id="checkRecorder" type="button">許可して再確認</button>
+      </details>
+      <p id="language"></p>
+      <p id="report" role="status"></p>
+      <p id="exportError" class="notice error" role="alert" hidden></p>
+      <div class="actions"><button id="closeDialog">閉じる</button><button id="startExport">エクスポート</button></div>
+    </dialog>
+    <div id="notice" class="notice" role="status" aria-live="polite"></div>
+    <div id="running" class="running" hidden><span id="progressText"></span><button id="cancel" class="danger">取得を停止</button></div>
+    <div hidden id="shareHelp"><button id="retryShare"></button></div>
+    <details><summary>既存のAPKGを変換する</summary><fieldset id="controls">
+      <div class="setup">
+        <section class="box"><div class="box-head"><span class="num">01</span><h2>APKG</h2></div><label class="upload" for="file"><strong id="filename">.apkg ファイルを選択</strong><span>元のAPKGはそのまま残ります</span></label><input id="file" type="file" accept=".apkg" aria-label="APKGを選択"><p id="fileinfo" class="sub">標準形式・古いAnkiとの互換形式に対応（最大300MB）。</p></section>
+        <section class="box"><div class="box-head"><span class="num">02</span><h2>自動コンバート</h2></div><p id="autoSummary">APKGを選ぶと、取得できるカードを確認します。</p><button id="convert" class="convert-button" disabled>コンバート</button><p class="sub">Firefoxで動画を直接録音します。保護された動画は録音できません。</p><details class="manual-connection"><summary>手動接続・再取得</summary><span id="connectionBadge" class="pill">未接続</span><strong id="sourceTitle">YouTube / Netflixを開いて接続</strong><p id="sourceInfo" class="sub">動画を一度再生し、そのタブでツールバーの拡張機能ボタンを押すと接続できます。</p><div class="buttons"><button id="refresh" class="secondary">接続を確認</button><button id="disconnect" class="text-button" disabled>接続を解除</button></div></details></section>
+      </div>
+      <section id="workspace" hidden>
+        <div class="workspace-head"><div><span class="eyebrow">CARD AUDIO</span><h2 id="summary">カード一覧</h2></div><button id="export" disabled>修正版APKGを書き出す</button></div>
+        <div class="toolbar"><label>動画 <select id="filter"><option value="all">すべての動画</option></select></label><label class="search">検索 <input id="search" type="search" placeholder="例文・ノートID"></label><button id="selectConnected" class="secondary">接続中の動画を選択</button><button id="applyUrl" class="secondary">選択分の空URLを補完</button></div>
+        <div class="batch"><label><input id="selectPage" type="checkbox"> このページを選択</label><span id="selectionCount"></span><button id="capture" disabled>接続中の動画を取得</button></div>
+        <p class="sub compact">通常は上の「コンバート」だけで進められます。時刻の空欄は字幕から自動補完します。手動調整は秒数 / 01:23.500。録音中は動画タブを閉じないでください。</p>
+        <div id="rows"></div>
+        <div class="pagination"><button id="prev" class="secondary">前へ</button><span id="pageInfo"></span><button id="next" class="secondary">次へ</button></div>
+      </section>
+    </fieldset></details>
+    <details class="help"><summary>録音できないとき・対応形式について</summary><p>Netflixなどの保護された再生は、ブラウザや配信側の制限で録音できないことがあります。無音・広告検出・途中停止の場合はそのカードを置き換えません。保護を解除する機能はありません。</p><p>Windows WASAPI録音ではPC全体の音声が含まれます。録音セッションはグループ間で再利用されますが、有効なのは各取得中のみ（再生開始の250ms前〜停止の550ms後）です。</p><p>時刻がない場合は動画の字幕と照合して自動補完します。動画IDや字幕がない場合、または場面を特定できない場合は入力欄で補ってください。単語単体の音声と例文音声がある場合は、置き換える音声を選んでください。</p><p>新形式（collection.anki21b）は、Ankiで「古いAnkiバージョンをサポート」を有効にしてメディア付きで再エクスポートしてください。ノート型テンプレートに直接書かれたAnkiのTTS（{{tts ...}}）には対応していません。</p><p>録音は実際の再生時間がかかります。取得中は動画タブを前面に保ち、音量や再生速度を変えないでください。コンバート完了まではこの画面を閉じたり再読み込みしたりしないでください。</p><p>録音はWAVで保存されます。元のメディアも保持するため、修正版のファイルサイズは大きくなります。既存ノートをAnkiへ再インポートするときは、インポート画面で既存ノートの更新設定を確認してください。</p></details>
+    <details id="diagnostics" class="help"><summary>直近のコンバートログ（端末内のみ）</summary><pre id="history" style="white-space:pre-wrap;overflow-wrap:anywhere;user-select:text"></pre></details>
+    <footer>v1.0.1 · Firefox 140+ · Language Reactor非公式ツール</footer>
+  </main>
+  <script src="vendor/jszip.js"></script><script src="vendor/sql-wasm.js"></script><script src="vendor/pinyin.js"></script><script type="module" src="panel.js"></script>
+</body></html>

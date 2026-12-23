@@ -1,0 +1,14 @@
+body main{max-width:760px;margin:auto;padding:36px 20px}
+section,details{margin:20px 0;padding:20px;background:#f0f4f9;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+body h1{font-size:30px;letter-spacing:-.04em;color:#1e2024}
+body h2{font-size:18px;color:#1e2024}
+body p{color:#7a8a9e;line-height:1.7;overflow-wrap:anywhere}
+body button{margin:4px 2px;padding:10px 14px;border-radius:8px;font-size:13px}
+body button:is(#choose,#save){background:#0b57d0;color:#ffffff;border:none}
+body button:disabled{opacity:.45;cursor:default}
+label{display:block;margin:12px 0}
+body button:is(#choose,#save):hover{background:#1e3a8a}
+#path,#status,a{color:var(--primary);text-decoration:none}
+#status[data-error=true]{color:#b00020}
+select{max-width:100%}
+@media(prefers-color-scheme:dark){body{background:#131314;color:#e3e3e3}body main section,body details{background:#1e1f20}body main :is(h1,h2,p,label){color:#e3e3e3}}

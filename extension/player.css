@@ -1,0 +1,73 @@
+[data-rl-study-player]:not(:fullscreen) {
+ width:var(--rl-width)!important;
+ max-width:var(--rl-width)!important;
+ margin-left:0!important;
+ left:0!important;
+}
+[data-rl-study-player] .html5-video-container {
+ position:absolute!important;inset:0!important;
+ width:100%!important;height:100%!important;background:black;
+}
+#movie_player[data-rl-study-player] video {
+ width:100%!important;height:100%!important;left:0!important;top:0!important;
+ object-fit:contain!important;scale:none!important;translate:none!important;
+}
+[data-rl-study-player]:fullscreen .html5-video-container,
+#movie_player[data-rl-study-player]:fullscreen video {
+ width:var(--rl-width)!important;
+}
+/* Keep Netflix's native video position, aspect ratio and transforms intact. */
+.watch-video[data-rl-study-player]:fullscreen .watch-video--player-view,
+.watch-video--player-view[data-rl-study-player]:fullscreen > :is(.watch-video--player-view, .watch-video--bottom-controls-container, [data-uia="controls-standard"], .VideoContainer) {
+ max-width:var(--rl-width)!important;
+ margin-left:0!important;
+}
+.watch-video--player-view[data-rl-study-player] video,
+.watch-video[data-rl-study-player] video {
+ max-width:var(--rl-width)!important;
+ object-fit:contain!important;
+}
+[data-rl-study-player]:fullscreen .ytp-chrome-bottom {
+ width:calc(var(--rl-width) - 48px)!important;
+}
+/* YouTube can keep its last inline media and chrome dimensions after a split. */
+#movie_player[data-rl-study-player] .html5-video-container,
+#movie_player[data-rl-study-player] .html5-main-video {
+ width:var(--rl-width)!important;
+ max-width:none!important;
+ max-height:none!important;
+ height:100%!important;
+ transform:none!important;
+}
+#movie_player[data-rl-study-player] .ytp-chrome-bottom {
+ left:12px!important;
+ width:calc(var(--rl-width) - 24px)!important;
+ max-width:none!important;
+}
+#movie_player[data-rl-study-player] .ytp-chrome-bottom :is(.ytp-progress-bar-container,.ytp-chrome-controls) {
+ width:100%!important;
+}
+/* Keep YouTube's masthead popups and notification dropdown above the overlay. */
+body:has(ytd-app) > #rl-study-overlay {
+ z-index:1000!important;
+}
+html:has(ytd-notification-topbar-button-renderer [aria-expanded="true"],
+ ytd-popup-container tp-yt-iron-dropdown:not([hidden]) ytd-multi-page-menu-renderer,
+ ytd-popup-container ytd-notification-renderer:not([hidden])) body > #rl-study-overlay {
+ z-index:10!important;
+}
+html:has(#rl-study-overlay[data-has-cues]) :is(
+ #movie_player .ytp-caption-window-container,
+ #movie_player .caption-window,
+ #movie_player .ytp-caption-segment,
+ .player-timedtext,
+ .player-timedtext-text-container,
+ .watch-video [data-uia="player-timedtext"]
+) {
+ display:none!important;
+}
+html:has(#rl-study-overlay[data-has-cues]) video::cue {
+ color:transparent!important;
+ background-color:transparent!important;
+ text-shadow:none!important;
+}

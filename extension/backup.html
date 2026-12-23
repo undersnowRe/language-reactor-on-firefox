@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>バックアップと同期 | RL Study</title><link rel="stylesheet" href="panel.css"><link rel="stylesheet" href="library.css"><link rel="stylesheet" href="backup.css"></head>
+<body><header><strong>RL Study</strong><a href="panel.html">保存されたフレーズへ →</a></header>
+<main>
+<h1>バックアップと同期</h1>
+<p>PC版Googleドライブで同期しているフォルダを選びます。別のPCでも同じフォルダの <b>RL-Study.json</b> を選んでください。</p>
+<section><h2>1　保存先を選ぶ</h2>
+<p>Windows 用の RL Study 補助アプリが必要です。Firefoxからの接続を許可すると、ファイルの選択画面が開きます。</p>
+<button id="choose">既存の RL-Study.json を選択</button>
+<button id="new">新しい保存先を作成</button>
+<button id="local">このPCのみで使用</button>
+<p id="path"></p></section>
+<section><h2>2　同期する内容を確認</h2>
+<p>お気に入り、前後の字幕、訳、動画URL・再生位置、画像、書き出し履歴、字幕設定を保存します。追加と削除を他の端末にも反映します。初回は端末のデータと統合します。</p>
+<label><input type="checkbox" id="auto" checked> 自動同期（変更後と約3分ごと）</label>
+<label><input type="checkbox" id="audio" checked> Anki用に取得済みの音声も保存・再利用</label>
+<label><input type="checkbox" id="images" checked> 画像も保存・読み込み</label>
+<p>保存先のファイルは暗号化されません。自分専用のフォルダを選んでください。クラウドへの転送はPC版Googleドライブが行います。同期を停止しても保存済みのファイルは残ります。</p>
+<button id="save" disabled>設定を保存して同期</button>
+<button id="now" disabled>今すぐ同期</button>
+<p role="status" id="status"></p></section>
+<details><summary>以前のバックアップから復元</summary>
+<p>端末ごとに直近7日分の保存履歴を保持します。選択した日の値を優先して統合し、現在の追加分は残します。</p>
+<select id="history" aria-label="保存履歴"></select><button id="restore" disabled>復元する</button></details>
+</main><script type="module" src="backup.js"></script></body></html>
