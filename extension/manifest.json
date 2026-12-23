@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "RL Study • 英語と中国語",
   "description": "英語・中国語字幕と選択した言語の訳を表示し、お気に入りをAnkiに保存します。",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "permissions": [
     "activeTab",
     "alarms",
