@@ -185,6 +185,21 @@ function phraseDom(text,lang,show){
  });
  return fragment;
 }
+const monoButtonCss=`
+.rl-mono-button{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:4px!important;flex:0 0 auto!important;align-self:center!important;box-sizing:border-box!important;width:auto!important;min-width:0!important;height:28px!important;min-height:0!important;margin:0 6px!important;padding:2px 7px 2px 3px!important;border:1px solid rgba(255,255,255,.22)!important;border-radius:8px!important;background:rgba(20,20,24,.8)!important;color:#c7c7cc!important;font-family:Roboto,"Segoe UI","Yu Gothic UI",system-ui,sans-serif!important;font-size:10px!important;font-weight:700!important;line-height:1!important;letter-spacing:.03em!important;white-space:nowrap!important;cursor:pointer!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;box-shadow:0 1px 5px rgba(0,0,0,.4)!important;transition:opacity .16s ease,background-color .16s ease,border-color .16s ease,color .16s ease,transform .12s ease!important;text-shadow:none!important;-webkit-appearance:none!important;appearance:none!important}
+.rl-mono-button.visible{opacity:1!important;visibility:visible!important;pointer-events:auto!important}
+.rl-mono-button[hidden]{display:none!important}
+.rl-mono-button .rl-mono-mark{display:inline-grid!important;place-items:center!important;width:20px!important;height:20px!important;border-radius:6px!important;background:rgba(255,255,255,.12)!important;color:#fff!important;font-size:9px!important;font-weight:800!important;line-height:1!important;letter-spacing:.02em!important;text-shadow:none!important}
+.rl-mono-button .rl-mono-state{color:#c7c7cc!important;font-size:9px!important;font-weight:700!important;line-height:1!important;letter-spacing:.04em!important;text-shadow:none!important}
+.rl-mono-button[aria-pressed="true"]{color:#a8c7fa!important;border-color:rgba(168,199,250,.72)!important;background:rgba(32,46,68,.9)!important;box-shadow:0 0 0 1px rgba(168,199,250,.16),0 1px 5px rgba(0,0,0,.4)!important}
+.rl-mono-button[aria-pressed="true"] .rl-mono-mark{background:#a8c7fa!important;color:#0b1220!important}
+.rl-mono-button[aria-pressed="true"] .rl-mono-state{color:#a8c7fa!important}
+.rl-mono-button:hover{background:rgba(36,36,42,.94)!important;border-color:rgba(255,255,255,.4)!important}
+.rl-mono-button[aria-pressed="true"]:hover{background:rgba(42,60,88,.94)!important;border-color:#a8c7fa!important}
+.rl-mono-button:active{transform:scale(.96)!important}
+.rl-mono-button:focus-visible{outline:2px solid #a8c7fa!important;outline-offset:2px!important}
+@media(prefers-reduced-motion:reduce){.rl-mono-button{transition:none!important}}
+`;
 if(globalThis.__rlStudyMounted)return;
 globalThis.__rlStudyMounted=true;
 let host,expand,enableExport;
@@ -200,6 +215,8 @@ function openStudy(){
  const {pair,retryTrack,createLoader}=globalThis.RLStudySubtitles;
  const source=identifySource(location.href);
  if(!source)return;
+ document.querySelectorAll('.rl-mono-native').forEach(n=>n.remove());
+ document.getElementById('rl-mono-style')?.remove();
  document.getElementById('rl-study-overlay')?.remove();
  const root=host=document.createElement('div'),shadow=root.attachShadow({mode:'closed'});
  root.id='rl-study-overlay';
@@ -342,6 +359,8 @@ function openStudy(){
  </div>
  <div id="list"></div><div id="info">字幕を準備しています…</div></section>
  <div id="stage"><div id="row" hidden><div id="words"><div id="original"><div id="line"></div><button id="save" title="お気に入りに保存" aria-label="お気に入りに保存">☆</button></div><div id="ja"></div></div></div></div>`;
+ const shadowStyle=shadow.querySelector('style');
+ if(shadowStyle)shadowStyle.textContent+=monoButtonCss+'\n#monoFallback{position:absolute;right:24px;bottom:96px;z-index:2;margin:0!important}';
  const el=id=>shadow.getElementById(id),info=t=>el('info').textContent=t;
  const video=()=>{
    const videos=[...document.querySelectorAll('video')].sort((a,b)=>b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight);
@@ -486,7 +505,127 @@ function openStudy(){
    browser.storage.local.set({studyAutoPause:auto});
    if(e.detail)ap.blur();
  };
- let sawSeekBar=false;
+ let sawSeekBar=false,monoBtn=null,monoFallback=null,monoStyle=null;
+ const MONO_ON='#a8c7fa',MONO_OFF='#c7c7cc';
+ const MONO_VOLUME_SELECTOR='[data-uia="control-volume"], [data-uia="control-mute"], [data-uia^="control-volume"], [data-uia^="control-mute"], [data-uia="volume-control"], [data-uia="control-audio"]';
+ function monoActive(){return folded||!el('tools').hidden}
+ function paintMonoButton(btn){
+   if(!btn)return;
+   const on=monoActive(),state=on?'ON':'OFF',color=on?MONO_ON:MONO_OFF;
+   btn.setAttribute('aria-pressed',String(on));
+   btn.title='RL字幕学習モード • '+state;
+   btn.setAttribute('aria-label',btn.title);
+   btn.dataset.state=state.toLowerCase();
+   const stateEl=btn.querySelector('.rl-mono-state');
+   if(stateEl&&stateEl.textContent!==state)stateEl.textContent=state;
+   btn.style.color=color;
+   if(stateEl)stateEl.style.color=color;
+ }
+ function syncMonoState(){paintMonoButton(monoBtn);paintMonoButton(monoFallback)}
+ function showMonoButton(btn,shown){
+   if(!btn)return;
+   btn.hidden=!shown;
+   btn.classList.toggle('visible',shown);
+   btn.style.display=shown?'':'none';
+   btn.style.opacity=shown?'1':'0';
+ }
+ function createMonoButton(native){
+   const btn=document.createElement('button');
+   btn.type='button';
+   btn.className='rl-mono-button '+(native?'rl-mono-native':'rl-mono-fallback');
+   if(!native)btn.id='monoFallback';
+   const mark=document.createElement('span'),state=document.createElement('span');
+   mark.className='rl-mono-mark';mark.textContent='RL';
+   state.className='rl-mono-state';state.textContent='OFF';
+   btn.append(mark,document.createTextNode(' '),state);
+   for(const type of ['pointerdown','mousedown','keydown','keyup'])btn.addEventListener(type,e=>e.stopPropagation());
+   btn.addEventListener('click',e=>{
+     e.preventDefault();e.stopPropagation();
+     toggleMono();
+     if(e.detail&&typeof btn.blur==='function')btn.blur();
+   });
+   paintMonoButton(btn);
+   return btn;
+ }
+ function toggleMono(){
+   if(monoActive())expand(false);
+   else enableExport();
+   syncMonoState();
+ }
+ function isVolumeRelated(node,volume){
+   if(node===volume||volume.contains(node)||node.contains(volume))return true;
+   const uia=(node.getAttribute?.('data-uia')||'').toLowerCase();
+   if(/^(?:control-(?:volume|mute|audio|sound)|volume|mute)/.test(uia))return true;
+   const label=((node.getAttribute?.('aria-label')||'')+' '+(node.getAttribute?.('title')||'')+' '+(typeof node.className==='string'?node.className:'')).toLowerCase();
+   return /(?:volume|mute|音量|消音|ミュート)/.test(label);
+ }
+ function findMonoVolume(){
+   for(const n of document.querySelectorAll(MONO_VOLUME_SELECTOR)){
+     if(n.isConnected&&!n.closest('.rl-mono-button'))return n;
+   }
+   return null;
+ }
+ function volumeGroup(volume){
+   let group=volume;
+   for(let depth=0;depth<4;depth++){
+     const parent=group.parentElement;
+     if(!parent||['NAV','BODY','HTML','MAIN'].includes(parent.tagName))break;
+     const uia=(parent.getAttribute?.('data-uia')||'').toLowerCase();
+     if(/timeline|scrubber|progress|bottom-controls|controls-standard/.test(uia))break;
+     const items=parent.querySelectorAll('button,a[href],input,select,[role="button"],[role="slider"],[data-uia]');
+     if([...items].some(n=>!n.closest('.rl-mono-button')&&!isVolumeRelated(n,volume)))break;
+     group=parent;
+   }
+   return group;
+ }
+ function ensureMonoStyle(){
+   if(monoStyle?.isConnected)return;
+   monoStyle=document.getElementById('rl-mono-style')||document.createElement('style');
+   monoStyle.id='rl-mono-style';
+   monoStyle.textContent=monoButtonCss;
+   (document.head||document.documentElement).append(monoStyle);
+ }
+ function removeNativeMono(){
+   if(monoBtn){monoBtn.remove();monoBtn=null}
+   document.querySelectorAll('.rl-mono-native').forEach(n=>n.remove());
+ }
+ function removeFallbackMono(){
+   if(monoFallback){monoFallback.remove();monoFallback=null}
+ }
+ function cleanupMono(){
+   removeNativeMono();removeFallbackMono();
+   if(monoStyle){monoStyle.remove();monoStyle=null}
+   document.getElementById('rl-mono-style')?.remove();
+ }
+ function placeMonoFallback(btn,box,control){
+   const r=box&&typeof box==='object'&&Number.isFinite(box.top)?box:control?.getBoundingClientRect?.();
+   if(!r||!Number.isFinite(r.top))return;
+   const right=Math.max(12,Math.round((innerWidth||0)-(Number.isFinite(r.right)?r.right:innerWidth||0)));
+   const bottom=Math.min(Math.max(8,Math.round((innerHeight||0)-r.top+8)),Math.max(8,Math.round((innerHeight||0)-40)));
+   btn.style.right=right+'px';
+   btn.style.bottom=bottom+'px';
+ }
+ function syncMonoControls(shown,control,box){
+   if(source.kind!=='netflix'){removeNativeMono();removeFallbackMono();return}
+   const volume=findMonoVolume(),group=volume?volumeGroup(volume):null;
+   if(group&&group.parentNode){
+     if(monoFallback)removeFallbackMono();
+     ensureMonoStyle();
+     if(!monoBtn)monoBtn=createMonoButton(true);
+     const parent=group.parentNode;
+     document.querySelectorAll('.rl-mono-native').forEach(n=>{if(n!==monoBtn)n.remove()});
+     if(monoBtn.parentNode!==parent||monoBtn.previousElementSibling!==group)parent.insertBefore(monoBtn,group.nextSibling);
+     paintMonoButton(monoBtn);
+     showMonoButton(monoBtn,shown);
+   }else{
+     removeNativeMono();
+     if(!monoFallback)monoFallback=createMonoButton(false);
+     if(monoFallback.parentNode!==shadow)shadow.append(monoFallback);
+     paintMonoButton(monoFallback);
+     showMonoButton(monoFallback,shown);
+     if(shown)placeMonoFallback(monoFallback,box,control);
+   }
+ }
  function updateControls(v){
    ap.hidden=!lines.length||(!folded&&el('tools').hidden);
    el('steps').hidden=ap.hidden;
@@ -505,6 +644,7 @@ function openStudy(){
     const edge=yt||!shown?null:box&&box.top>innerHeight*.5?Math.round(box.top):Math.round(innerHeight*.82);
     if(edge!==seekTop){seekTop=edge;schedule()}
     el('launch').classList.toggle('visible',shown);
+   syncMonoControls(shown,control,box);
    if(ap.hidden)return;
    const lit=shown||now<awake-2450;
    el('steps').classList.toggle('visible',lit);
@@ -628,13 +768,14 @@ function openStudy(){
    if(!on)restoreSize();else if(lines.length)follow();
    draw();
    if(watch){notifyPlayer=true;schedule()}
+   syncMonoState();
  };
  expand(false);
  el('launch').onclick=()=>{expand(true);if(!lines.length&&!subtitleLoader.loading)subtitleLoader.load()};
  function fold(){
    folded=true;el('tools').hidden=true;el('launch').hidden=false;
    if(source.kind!=='youtube'||document.fullscreenElement)restoreSize();
-   draw();notifyPlayer=true;schedule();
+   draw();notifyPlayer=true;schedule();syncMonoState();
  }
  el('x').onclick=()=>lines.length?fold():expand(false);
  enableExport=()=>{
@@ -708,7 +849,7 @@ function openStudy(){
  window.addEventListener('scroll',schedule,{passive:true});
  document.addEventListener('fullscreenchange',schedule);
  const timer=setInterval(()=>{
- if(!root.isConnected||identifySource(location.href)?.key!==source.key){if(holdTimer)clearTimeout(holdTimer);restoreSize();spacer.remove();clearInterval(timer);clearInterval(boundaryTimer);document.removeEventListener('pointermove',wake,true);window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule);document.removeEventListener('fullscreenchange',schedule);if(typeof cancelAnimationFrame==='function'&&raf)cancelAnimationFrame(raf);ro?.disconnect();browser.storage.onChanged.removeListener(changed);root.remove();return}
+ if(!root.isConnected||identifySource(location.href)?.key!==source.key){if(holdTimer)clearTimeout(holdTimer);restoreSize();spacer.remove();cleanupMono();clearInterval(timer);clearInterval(boundaryTimer);document.removeEventListener('pointermove',wake,true);window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule);document.removeEventListener('fullscreenchange',schedule);if(typeof cancelAnimationFrame==='function'&&raf)cancelAnimationFrame(raf);ro?.disconnect();browser.storage.onChanged.removeListener(changed);root.remove();return}
  const v=video();
  if(!v){root.style.display='none';return}
  if(watch!==v){watch=v;lastTime=null;held=null;observe(v);schedule()}
