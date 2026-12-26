@@ -318,7 +318,7 @@ async function convertAll(batch=deck) {
 }
 function rebuildFilter() {
   const previous=$('filter').value,keys=new Map();
-  for(const row of deck.rows) {const s=identifySource(row.url);if(s)keys.set(s.key,`${s.kind==='youtube'?'YouTube':'Netflix'} · ${s.id}`);}
+  for(const row of deck.rows) {const s=identifySource(row.url);if(s)keys.set(s.key,`${s.kind==='youtube'?'YouTube':s.kind==='bilibili'?'Bilibili':'Netflix'} · ${s.id}${s.part?' P'+s.part:''}`);}
   $('filter').replaceChildren(el('option',{value:'all'},'すべての動画'),...Array.from(keys,([key,label])=>el('option',{value:key},label)),el('option',{value:'unknown'},'URLのないカード'));
   if([...$('filter').options].some(o=>o.value===previous))$('filter').value=previous;
 }
@@ -328,7 +328,7 @@ async function refresh(silent=false) {
     const connected=session.connected;
     $('connectionBadge').textContent=connected?'接続中':'未接続';
     $('connectionBadge').className=`pill ${connected?'connected':''}`;
-    $('sourceTitle').textContent=connected?(session.source.title || session.source.url):'YouTube / Netflixを開いて接続';
+    $('sourceTitle').textContent=connected?(session.source.title || session.source.url):'YouTube / Netflix / Bilibiliを開いて接続';
     $('sourceInfo').textContent=connected?`接続先: ${identifySource(session.source.url)?.url ?? session.source.url}`:'動画を一度再生し、そのタブでツールバーの拡張機能ボタンを押すと接続できます。';
     $('disconnect').disabled=!connected;
     if(session.connectionError)notice(`接続エラー: ${session.connectionError}`,'error');
@@ -371,7 +371,7 @@ function render() {
     function btn(label,fn) {const b=el('button',{className:'secondary',type:'button'},label);b.addEventListener('click',()=>Promise.resolve(fn()).catch(e=>notice(e.message,'error')));buttons.append(b);return b;}
     btn('動画を開く',async()=> {
       const s=identifySource(row.url);if(!s)throw new Error('動画URLを入力してください。');
-      const url=new URL(s.url),t=parseTime(row.start);if(s.kind==='youtube' && t!=null)url.searchParams.set('t',String(Math.max(0,Math.floor(t-1))));
+      const url=new URL(s.url),t=parseTime(row.start);if(s.kind!=='netflix' && t!=null)url.searchParams.set('t',String(Math.max(0,Math.floor(t-1))));
       await browser.tabs.create({url:url.href});notice('開いた動画を一度再生してから、そのタブで拡張機能ボタンを押してください。');
     });
     const player=el('audio',{controls:true,className:'preview-audio',hidden:true});
@@ -475,7 +475,7 @@ async function favorites(){
  const stored=await browser.storage.local.get(null);
  records=Object.entries(stored).filter(([k])=>k.startsWith('fav:')).reverse().map(([key,c])=>{
    const src=identifySource(c.url);
-   return {...c,key,src,platform:src?.kind==='youtube'?'YouTube':src?'Netflix':'不明',
+   return {...c,key,src,platform:src?.kind==='youtube'?'YouTube':src?.kind==='bilibili'?'Bilibili':src?'Netflix':'不明',
     japanese:stored['question:'+key]??(c.japanese||((c.target||'ja')==='ja'?c.ja:'')||''),
     exported:stored['exported:'+key]===(c.savedAt||1)};
  });
@@ -591,8 +591,8 @@ function entryFor(c){
  const row=el('div',{className:'entry'});
  const box=el('input',{type:'checkbox',checked:picked.has(c.key),id:'select-'+c.key,'aria-label':c.text});
  box.onchange=()=>{if(box.checked)picked.add(c.key);else picked.delete(c.key);updateCount()};
- const yt=c.src?.kind==='youtube';
- const play=el('button',{className:'play',disabled:!c.src,title:yt?'この位置から再生':'元動画を開く'},'▶');
+ const timed=c.src && c.src.kind!=='netflix';
+ const play=el('button',{className:'play',disabled:!c.src,title:timed?'この位置から再生':'元動画を開く'},'▶');
  let clip,clipUrl='';
  const audio=el('audio',{controls:true,className:'preview-audio',hidden:true});
  const stopAudio=()=>{if(clipUrl)URL.revokeObjectURL(clipUrl);clipUrl='';audio.removeAttribute('src');audio.hidden=true;};
@@ -606,7 +606,9 @@ function entryFor(c){
    }catch(e){
      stopAudio();
      if(!c.src)return notice(e.message,'error');
-     await browser.tabs.create({url:c.src.url+(yt?'&t='+Math.floor(c.start)+'s':'')});
+     const url=new URL(c.src.url);
+     if(timed)url.searchParams.set('t',String(Math.floor(c.start)));
+     await browser.tabs.create({url:url.href});
    }
  };
  audio.onended=stopAudio;

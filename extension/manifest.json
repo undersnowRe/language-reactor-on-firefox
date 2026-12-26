@@ -18,7 +18,12 @@
     "https://www.youtube.com/*",
     "https://www.netflix.com/*",
     "https://*.nflxvideo.net/*",
-    "https://*.nflximg.net/*"
+    "https://*.nflximg.net/*",
+    "https://www.bilibili.com/*",
+    "https://api.bilibili.com/*",
+    "https://aisubtitle.hdslb.com/*",
+    "https://i0.hdslb.com/*",
+    "https://subtitle.bilibili.com/*"
   ],
   "background": {
     "scripts": [
@@ -40,7 +45,8 @@
     {
       "matches": [
         "https://www.youtube.com/*",
-        "https://www.netflix.com/*"
+        "https://www.netflix.com/*",
+        "https://www.bilibili.com/*"
       ],
       "css": [
         "player.css"

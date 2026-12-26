@@ -1,3 +1,4 @@
+import {bilibiliCaptions} from './src/bilibili.mjs';
 import {watchFrames,hideControls} from './src/frames.mjs';
 import {frameArea} from './src/pictures.mjs';
 import './src/backup-worker.mjs';
@@ -535,6 +536,12 @@ browser.tabs.onRemoved.addListener(async tabId=>{
   await browser.action.setBadgeText({text:''}).catch(()=>{});
 });
 async function readTrack(tabId,source,message){
+    if(source.kind==='bilibili'){
+      if(!message.needCaptions)return {};
+      const cues=await bilibiliCaptions(source,message.language);
+      if(!message.study && cancelled)throw Error('コンバートを停止しました。');
+      return {cues};
+    }
     const mode=message.study?message.translationMode:'auto';
     const force=mode==='machine'||(mode!=='cc'&&message.forceTranslate===true);
     const result=await browser.scripting.executeScript({target:{tabId},world:'MAIN',func:mediaMetadata,args:[message.study?'study':message.needCaptions?'captions':'audio',message.language??'',mode==='cc'?'':message.from||'',force]});
@@ -604,7 +611,7 @@ browser.runtime.onMessage.addListener((msg,sender)=>{
   if(msg.type==='play-cue'&&source.kind==='netflix'&&sender.frameId===0&&source.key===msg.key&&Number.isFinite(msg.start)){
     return netflixCue(sender.tab.id,source.id,msg.start);
   }
-  if(msg.type==='local-translation'&&source.kind==='netflix')return translateLocal(msg);
+  if(msg.type==='local-translation'&&['netflix','bilibili'].includes(source.kind))return translateLocal(msg);
   if(msg.type==='study-start')return Promise.resolve({enabled:sender.tab.id!==autoSession?.tabId});
   if(msg.type==='library')return browser.storage.session.set({studyTabId:sender.tab.id}).then(()=>panel());
   if(msg.type==='study' && ['zh-Hans','zh-Hant','ja','en','ko','es','fr','de'].includes(msg.language))

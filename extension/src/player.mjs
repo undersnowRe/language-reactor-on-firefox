@@ -7,6 +7,10 @@ export async function playerOperation(operation, data = {}) {
   function adPlaying() {return Boolean(document.querySelector('.html5-video-player.ad-showing, .html5-video-player.ad-interrupting'));}
   function mediaIdentity() {
     const u=new URL(location.href);
+    if(u.hostname==='www.bilibili.com'){
+      const id=/^\/video\/([^/]+)/.exec(u.pathname)?.[1];
+      return `bilibili:${id}:${u.searchParams.get('p')??'1'}`;
+    }
     return /netflix\.com$/.test(u.hostname)?`netflix:${/^\/watch\/(\d+)/.exec(u.pathname)?.[1]}`:`youtube:${u.searchParams.get('v') ?? u.pathname}`;
   }
   function pause(state) {

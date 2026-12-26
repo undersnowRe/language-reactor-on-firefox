@@ -35,6 +35,16 @@ export function identifySource(value) {
     if (u.protocol !== 'https:' || u.username || u.password || u.port) return null;
     const host = u.hostname.toLowerCase();
     let kind, id;
+    if (host === 'www.bilibili.com' || host === 'bilibili.com') {
+      id = /^\/video\/(BV[a-zA-Z0-9]{10}|av[1-9]\d*)\/?$/.exec(u.pathname)?.[1];
+      const page = u.searchParams.get('p') ?? '1';
+      if (!id || !/^[1-9]\d*$/.test(page) || !Number.isSafeInteger(Number(page))) return null;
+      const part = Number(page);
+      const url = `https://www.bilibili.com/video/${id}/` + (part === 1 ? '' : `?p=${part}`);
+      return {kind:'bilibili', id, part, key:`bilibili:${id}:${part}`, url,
+        start:parseTime(u.searchParams.get('start') ?? u.searchParams.get('t')),
+        end:parseTime(u.searchParams.get('end'))};
+    }
     if (['youtube.com', 'www.youtube.com', 'm.youtube.com'].includes(host)) {
       kind = 'youtube';
       id = u.pathname === '/watch' ? u.searchParams.get('v') : /^\/(?:shorts|embed|live)\/([^/]+)/.exec(u.pathname)?.[1];
@@ -117,7 +127,7 @@ export function noteMetadata(fields,names) {
 export function validateSegment(row) {
   const source = identifySource(row.url);
   const start = parseTime(row.start), end = parseTime(row.end);
-  if (!source) throw new Error('YouTubeまたはNetflixの動画URLを入力してください。');
+  if (!source) throw new Error('YouTube、NetflixまたはBilibiliの動画URLを入力してください。');
   if (start == null || end == null) throw new Error('開始と終了を秒数または 01:23.500 形式で入力してください。');
   if (end <= start) throw new Error('終了は開始より後にしてください。');
   if (end - start > 120) throw new Error('1件の音声は120秒以内にしてください。');

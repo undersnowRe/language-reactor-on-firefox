@@ -19,10 +19,16 @@ Compare extracted files using SHA256SUMS. ZIP metadata and ordering can differ. 
 
 ## Data flow and testing
 
-The required categories are browsingActivity and websiteContent. The extension uses video URLs, identifiers and caption requests with YouTube and Netflix and their caption delivery hosts. YouTube translation is requested through its caption service. Netflix machine translation is opt-in via the settings selector and sends subtitle text and language codes to the user's local LibreTranslate server at http://127.0.0.1:5000/translate. No analytics or developer backend. Favorites, media, preferences and conversion history are local. Export opens source videos for playback and produces an APKG locally. Recorded media availability depends on the browser and content restrictions.
+The required categories are browsingActivity and websiteContent. The extension uses video URLs, identifiers and caption requests with YouTube, Bilibili and Netflix and their caption delivery hosts. YouTube translation is requested through its caption service. Netflix and Bilibili machine translation is opt-in via the settings selector and sends subtitle text and language codes to the user's local LibreTranslate server at http://127.0.0.1:5000/translate. No analytics or developer backend. Favorites, media, preferences and conversion history are local. Export opens source videos for playback and produces an APKG locally. Recorded media availability depends on the browser and content restrictions.
 
 Open a captioned YouTube video. Select English or Chinese and a target language in the gear menu. Check captions, pinyin, vocabulary, star, saved list and AP. The arrow opens the local library. Select a saved phrase with Japanese translation and export. Netflix requires an account. No Netflix credentials are needed for the YouTube flow.
 
 Optional local backup
 
 On Windows the optional nativeMessaging host org.rlstudy.backup writes local snapshots and WAV files to a user-selected directory. No Google API or OAuth is used. The user may sync that directory using desktop file sync software. Select local-only to skip native messaging. The separate native-helper directory is included only for review, not packaged into the Firefox extension. It uses Python 3.10+ with tkinter. Installation registers an HKCU Firefox NativeMessagingHosts key. See native-helper/README.txt.
+
+## Bilibili
+
+Open a standard video on www.bilibili.com (BV or av, including multipart videos with ?p=2). Grant Firefox access to the site, api.bilibili.com and the listed subtitle hosts. The extension requests the part and subtitle list using your Bilibili session. Caption files are fetched without credentials. Select the original language in settings. Manual captions take priority over available AI captions. Sign in if the site requires it. Burned-in text, comments and live streams are not subtitle tracks.
+
+Run `node --test` for offline tests. To check playback, select a captioned video, save a line, switch parts and reopen the saved line. Confirm the part and timestamp, then check the source URL in Anki.

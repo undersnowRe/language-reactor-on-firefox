@@ -4,7 +4,7 @@ import {getClip,putClip} from './store.mjs';
 import {identifySource} from './source.mjs';
 const local=browser.storage.local;
 const pattern=/^state-([0-9a-f-]{36})-(\d{8})\.json$/;
-const setting=/^study(?:Lang|Target|AutoPause|TranslationMode:(?:youtube|netflix))$/;
+const setting=/^study(?:Lang|Target|AutoPause|TranslationMode:(?:youtube|netflix|bilibili))$/;
 export const relevant=k=>setting.test(k)||/^(?:question:|exported:)?fav:/.test(k);
 const today=()=>new Date().toISOString().slice(0,10).replaceAll('-','');
 const fail=()=>{throw Error('バックアップのデータ形式が不正です。上書きを中止しました')};

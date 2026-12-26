@@ -35,6 +35,16 @@ function identifySource(value) {
     if (u.protocol !== 'https:' || u.username || u.password || u.port) return null;
     const host = u.hostname.toLowerCase();
     let kind, id;
+    if (host === 'www.bilibili.com' || host === 'bilibili.com') {
+      id = /^\/video\/(BV[a-zA-Z0-9]{10}|av[1-9]\d*)\/?$/.exec(u.pathname)?.[1];
+      const page = u.searchParams.get('p') ?? '1';
+      if (!id || !/^[1-9]\d*$/.test(page) || !Number.isSafeInteger(Number(page))) return null;
+      const part = Number(page);
+      const url = `https://www.bilibili.com/video/${id}/` + (part === 1 ? '' : `?p=${part}`);
+      return {kind:'bilibili', id, part, key:`bilibili:${id}:${part}`, url,
+        start:parseTime(u.searchParams.get('start') ?? u.searchParams.get('t')),
+        end:parseTime(u.searchParams.get('end'))};
+    }
     if (['youtube.com', 'www.youtube.com', 'm.youtube.com'].includes(host)) {
       kind = 'youtube';
       id = u.pathname === '/watch' ? u.searchParams.get('v') : /^\/(?:shorts|embed|live)\/([^/]+)/.exec(u.pathname)?.[1];
@@ -117,7 +127,7 @@ function noteMetadata(fields,names) {
 function validateSegment(row) {
   const source = identifySource(row.url);
   const start = parseTime(row.start), end = parseTime(row.end);
-  if (!source) throw new Error('YouTubeまたはNetflixの動画URLを入力してください。');
+  if (!source) throw new Error('YouTube、NetflixまたはBilibiliの動画URLを入力してください。');
   if (start == null || end == null) throw new Error('開始と終了を秒数または 01:23.500 形式で入力してください。');
   if (end <= start) throw new Error('終了は開始より後にしてください。');
   if (end - start > 120) throw new Error('1件の音声は120秒以内にしてください。');
@@ -418,7 +428,7 @@ function openStudy(){
        const dest=identifySource(c.url);
        if(!dest)return;
        if(dest.key===source.key)seek(c);
-       else window.open(dest.url+(dest.kind==='youtube'?'&t='+Math.floor(c.start)+'s':''),'_blank','noopener');
+       else window.open(dest.url+(dest.kind==='bilibili'?(dest.url.includes('?')?'&':'?')+'t='+Math.floor(c.start):dest.kind==='youtube'?'&t='+Math.floor(c.start)+'s':''),'_blank','noopener');
      };
      list.append(b);
    }
@@ -632,6 +642,7 @@ function openStudy(){
  const now=Date.now();
    const yt=source.kind==='youtube';
    const control=yt?document.querySelector('#movie_player .ytp-chrome-bottom'):
+     source.kind==='bilibili'?document.querySelector('.bpx-player-control-bottom, .bpx-player-progress'):
      document.querySelector('[data-uia="timeline"], [data-uia="scrubber"], .watch-video--progress-bar')||document.querySelector('.watch-video--bottom-controls-container')||document.querySelector('[data-uia="controls-standard"]');
    if(control)sawSeekBar=true;
    let shown=control?!control.closest('.ytp-autohide')&&control.getClientRects().length>0:!sawSeekBar&&now<awake;
@@ -800,8 +811,8 @@ function openStudy(){
  library=new Map([...saved].map(k=>[k,data[k]]));
  if(mode==='favorites')renderList();
  const machineOption=el('translationMode').querySelector?.('[value="machine"]');
- if(machineOption)machineOption.textContent=source.kind==='netflix'?'機械翻訳（要ローカルLibreTranslate）':'機械翻訳（YouTube）';
- if(!edited){el('target').value=data.studyTarget||'ja';el('lang').value=data.studyLang||'en';translationMode=data[modeKey]||'auto';el('translationMode').value=translationMode}
+ if(machineOption)machineOption.textContent=source.kind!=='youtube'?'機械翻訳（要ローカルLibreTranslate）':'機械翻訳（YouTube）';
+ if(!edited){el('target').value=data.studyTarget||'ja';el('lang').value=data.studyLang||(source.kind==='bilibili'?'zh-Hans':'en');translationMode=data[modeKey]||'auto';el('translationMode').value=translationMode}
  star();
  void autoStart();
  async function autoStart(){
@@ -893,7 +904,7 @@ function openStudy(){
  const currentVideo=()=>id===subtitleLoader.revision&&root.isConnected&&identifySource(location.href)?.key===source.key;
  const orig=await retryTrack(()=>track(lang),currentVideo);
  orig.sort((a,b)=>a.start-b.start);lines=pair(orig,[]);renderList();draw();
- const local=translationMode==='machine'&&source.kind==='netflix';
+ const local=translationMode==='machine'&&source.kind!=='youtube';
  async function translated(language){
    if(!local)return track(language,lang);
    const result=[];

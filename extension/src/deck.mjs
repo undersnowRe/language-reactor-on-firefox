@@ -40,9 +40,10 @@ export async function build(items,SQL,JSZip){
  }).join('');
  const video=new URL(c.url);
  const youtube=video.hostname==='www.youtube.com';
- const videoID=youtube?video.searchParams.get('v'):video.pathname.split('/').pop();
+ const bili=video.hostname==='www.bilibili.com';
+ const videoID=bili?video.pathname.split('/')[2]:youtube?video.searchParams.get('v'):video.pathname.split('/').pop();
  if(!videoID || !Number.isFinite(c.start)||!Number.isFinite(c.end)||c.start<0||c.end<=c.start)throw Error('動画IDまたは区間が不正です');
- const fields=[esc(c.text),c.html,esc(c.ja),esc(c.title),images,'<audio></audio>',esc(url),c.lang,youtube?'YouTube':'Netflix',videoID,c.start,c.end,Math.round(c.start*1000),Math.round(c.end*1000),c.target||'ja'];
+ const fields=[esc(c.text),c.html,esc(c.ja),esc(c.title),images,'<audio></audio>',esc(url),c.lang,youtube?'YouTube':bili?'Bilibili':'Netflix',videoID,c.start,c.end,Math.round(c.start*1000),Math.round(c.end*1000),c.target||'ja'];
  if(c.audio){
    const k=String(Object.keys(media).length);
    const name='lr_original_'+id+'_'+guid+'.wav';
