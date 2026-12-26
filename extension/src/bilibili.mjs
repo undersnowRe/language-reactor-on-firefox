@@ -52,7 +52,13 @@ export async function bilibiliCaptions(source, language) {
   if (url.protocol !== 'https:' || url.username || url.password || url.port || !subtitleHosts.has(url.hostname)) {
     throw Error('Bilibiliの字幕URLが対応範囲外です');
   }
-  const {body} = await request(url.href, 'omit', signal);
+  let body;
+  try {
+    ({body} = await request(url.href, 'omit', signal));
+  } catch (error) {
+    if (recent?.key === source.key) recent = undefined;
+    throw error;
+  }
   const cues = (Array.isArray(body) ? body : [])
     .filter(c => Number.isFinite(c?.from) && c.from >= 0 && Number.isFinite(c.to) &&
       c.to > c.from && typeof c.content === 'string' && c.content.trim())

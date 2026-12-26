@@ -63,3 +63,45 @@ test('HTTP errors',async t => {
   fixture(t,[],412);
   await assert.rejects(bilibiliCaptions(identifySource(base+'av5'),'en'),/HTTP 412/);
 });
+test('invalidate cached tracks on subtitle fetch or parse failure',async t => {
+  let subtitleCalls = 0;
+  let metadataCalls = 0;
+  t.mock.method(globalThis,'fetch', async (url) => {
+    const u = new URL(url);
+    if (u.hostname === 'api.bilibili.com') {
+      metadataCalls++;
+      const data = u.pathname.endsWith('view')
+        ? {pages:[{cid:123}]}
+        : {subtitle:{subtitles:[{lan:'en',subtitle_url:`//i0.hdslb.com/sub?v=${metadataCalls}`}]}};
+      return Response.json({code:0,data});
+    }
+    subtitleCalls++;
+    if (subtitleCalls === 1) return new Response('not-json',{status:200});
+    return Response.json({body:[{from:0,to:1,content:'ok'}]});
+  });
+  const source = identifySource(base+'av6');
+  await assert.rejects(bilibiliCaptions(source,'en'),SyntaxError);
+  assert.deepEqual(await bilibiliCaptions(source,'en'),[{start:0,end:1,text:'ok'}]);
+  assert.equal(metadataCalls,4);
+});
+test('reuse cached tracks after successful subtitle load',async t => {
+  let metadataCalls = 0;
+  t.mock.method(globalThis,'fetch', async (url) => {
+    const u = new URL(url);
+    if (u.hostname === 'api.bilibili.com') {
+      metadataCalls++;
+      const data = u.pathname.endsWith('view')
+        ? {pages:[{cid:123}]}
+        : {subtitle:{subtitles:[
+          {lan:'zh-Hans',subtitle_url:'//i0.hdslb.com/zh'},
+          {lan:'en',subtitle_url:'//i0.hdslb.com/en'}
+        ]}};
+      return Response.json({code:0,data});
+    }
+    return Response.json({body:[{from:0,to:1,content:u.pathname.slice(1)}]});
+  });
+  const source = identifySource(base+'av7');
+  assert.deepEqual(await bilibiliCaptions(source,'zh-Hans'),[{start:0,end:1,text:'zh'}]);
+  assert.deepEqual(await bilibiliCaptions(source,'en'),[{start:0,end:1,text:'en'}]);
+  assert.equal(metadataCalls,2);
+});

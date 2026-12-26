@@ -1,11 +1,11 @@
-# RL Study 1.0.2 — Firefox review
+# RL Study 1.1.0 — Bilibili対応
 
 The extension directory contains the readable extension source and unchanged release assets. Two generated files are omitted. From this directory use Node.js 22+ with npm and Python 3.14. No accounts or API keys are needed to build.
 
     npm ci
     node build.cjs extension/vendor/jszip.js
     python entities.py
-    python -c "import shutil; shutil.copyfile('entities.js','extension/src/entities.js'); shutil.make_archive('RL-Study-1.0.2','zip','extension')"
+    python -c "import shutil; shutil.copyfile('entities.js','extension/src/entities.js'); shutil.make_archive('RL-Study-1.1.0-Bilibili','zip','extension')"
 
 Compare extracted files using SHA256SUMS. ZIP metadata and ordering can differ. The only build-time downloads are the locked npm packages. No build tool runs in the extension.
 
