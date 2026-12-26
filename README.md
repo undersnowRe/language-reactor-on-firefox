@@ -1,11 +1,11 @@
-# RL Study 1.1.0 — Bilibili対応
+# RL Study 1.1.1 — Bilibili日本語版ページ対応
 
 The extension directory contains the readable extension source and unchanged release assets. Two generated files are omitted. From this directory use Node.js 22+ with npm and Python 3.14. No accounts or API keys are needed to build.
 
     npm ci
     node build.cjs extension/vendor/jszip.js
     python entities.py
-    python -c "import shutil; shutil.copyfile('entities.js','extension/src/entities.js'); shutil.make_archive('RL-Study-1.1.0-Bilibili','zip','extension')"
+    python -c "import shutil; shutil.copyfile('entities.js','extension/src/entities.js'); shutil.make_archive('RL-Study-1.1.1-Bilibili','zip','extension')"
 
 Compare extracted files using SHA256SUMS. ZIP metadata and ordering can differ. The only build-time downloads are the locked npm packages. No build tool runs in the extension.
 
@@ -29,6 +29,6 @@ On Windows the optional nativeMessaging host org.rlstudy.backup writes local sna
 
 ## Bilibili
 
-Open a standard video on www.bilibili.com (BV or av, including multipart videos with ?p=2). Grant Firefox access to the site, api.bilibili.com and the listed subtitle hosts. The extension requests the part and subtitle list using your Bilibili session. Caption files are fetched without credentials. Select the original language in settings. Manual captions take priority over available AI captions. Sign in if the site requires it. Burned-in text, comments and live streams are not subtitle tracks.
+Open a standard video on www.bilibili.com under `/video/` or `/ja/video/` (BV or av, including multipart videos with ?p=2). Grant Firefox access to the site, api.bilibili.com and the listed subtitle hosts. The extension requests the part and subtitle list using your Bilibili session. Caption files are fetched without credentials. Select the original language in settings. Manual captions take priority over available AI captions. Sign in if the site requires it. Burned-in text, comments and live streams are not subtitle tracks.
 
 Run `node --test` for offline tests. To check playback, select a captioned video, save a line, switch parts and reopen the saved line. Confirm the part and timestamp, then check the source URL in Anki.

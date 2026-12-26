@@ -8,7 +8,7 @@ export async function playerOperation(operation, data = {}) {
   function mediaIdentity() {
     const u=new URL(location.href);
     if(u.hostname==='www.bilibili.com'){
-      const id=/^\/video\/([^/]+)/.exec(u.pathname)?.[1];
+      const id=/^\/(?:ja\/)?video\/([^/]+)/.exec(u.pathname)?.[1];
       return `bilibili:${id}:${u.searchParams.get('p')??'1'}`;
     }
     return /netflix\.com$/.test(u.hostname)?`netflix:${/^\/watch\/(\d+)/.exec(u.pathname)?.[1]}`:`youtube:${u.searchParams.get('v') ?? u.pathname}`;

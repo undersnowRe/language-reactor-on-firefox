@@ -36,7 +36,7 @@ function identifySource(value) {
     const host = u.hostname.toLowerCase();
     let kind, id;
     if (host === 'www.bilibili.com' || host === 'bilibili.com') {
-      id = /^\/video\/(BV[a-zA-Z0-9]{10}|av[1-9]\d*)\/?$/.exec(u.pathname)?.[1];
+      id = /^\/(?:ja\/)?video\/(BV[a-zA-Z0-9]{10}|av[1-9]\d*)\/?$/.exec(u.pathname)?.[1];
       const page = u.searchParams.get('p') ?? '1';
       if (!id || !/^[1-9]\d*$/.test(page) || !Number.isSafeInteger(Number(page))) return null;
       const part = Number(page);

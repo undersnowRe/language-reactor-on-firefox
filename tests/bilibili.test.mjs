@@ -11,9 +11,14 @@ test('canonical parts and Anki timestamps', () => {
   assert.notEqual(first.key, identifySource(bv+'?p=2').key);
   assert.deepEqual(inferSource([bv+'?p=2&amp;start=5.5&amp;end=10']), {url:bv+'?p=2',start:5.5,end:10});
   assert.equal(identifySource(base+'av2?t=17').start, 17);
+  const ja = identifySource('https://www.bilibili.com/ja/video/BV1xx411c7mD/?p=2&t=4');
+  assert.equal(ja.key, 'bilibili:BV1xx411c7mD:2');
+  assert.equal(ja.url, bv+'?p=2');
+  assert.equal(ja.start, 4);
 });
 test('reject unsupported URLs and malformed parts', () => {
-  for (const url of [bv+'?p=0',bv+'?p=-2',bv+'?p=2.5',base+'av',base+'BV12',bv.replace('.com','.com.example')])
+  for (const url of [bv+'?p=0',bv+'?p=-2',bv+'?p=2.5',base+'av',base+'BV12',bv.replace('.com','.com.example'),
+    'https://www.bilibili.com/en/video/BV1xx411c7mD/','https://www.bilibili.com/ja/ja/video/BV1xx411c7mD/'])
     assert.equal(identifySource(url),null);
 });
 test('existing sources', () => {
