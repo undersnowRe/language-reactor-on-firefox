@@ -34,7 +34,7 @@ export function identifySource(value) {
     const u = new URL(decodeEntities(value));
     if (u.protocol !== 'https:' || u.username || u.password || u.port) return null;
     const host = u.hostname.toLowerCase();
-    let kind, id;
+    let kind, id, url, part;
     if (['youtube.com', 'www.youtube.com', 'm.youtube.com'].includes(host)) {
       kind = 'youtube';
       id = u.pathname === '/watch' ? u.searchParams.get('v') : /^\/(?:shorts|embed|live)\/([^/]+)/.exec(u.pathname)?.[1];
@@ -42,10 +42,23 @@ export function identifySource(value) {
       kind = 'youtube'; id = u.pathname.slice(1).split('/')[0];
     } else if (host === 'netflix.com' || host === 'www.netflix.com') {
       kind = 'netflix'; id = /^\/watch\/(\d+)/.exec(u.pathname)?.[1];
+    } else if (host === 'bilibili.com' || host === 'www.bilibili.com') {
+      kind = 'bilibili';
+      const m = /^\/(?:ja\/)?video\/(BV[0-9A-Za-z]+|av\d+)\/?$/i.exec(u.pathname);
+      if (m) {
+        id = /^av\d+$/i.test(m[1]) ? 'av' + m[1].slice(2) : 'BV' + m[1].slice(2);
+        const raw = u.searchParams.get('p');
+        part = raw == null || raw === '' ? 1 : (/^\d+$/.test(raw) ? Number(raw) : NaN);
+        if (!Number.isSafeInteger(part) || part < 1) { id = null; part = undefined; }
+      }
     }
     if (!id || (kind === 'youtube' && !/^[\w-]{11}$/.test(id))) return null;
-    const url = kind === 'youtube' ? `https://www.youtube.com/watch?v=${id}` : `https://www.netflix.com/watch/${id}`;
-    return {kind, id, key:`${kind}:${id}`, url,
+    if (kind === 'youtube') url = `https://www.youtube.com/watch?v=${id}`;
+    else if (kind === 'netflix') url = `https://www.netflix.com/watch/${id}`;
+    else url = `https://www.bilibili.com/ja/video/${id}?p=${part}`;
+    const key = kind === 'bilibili' ? `${kind}:${id}:p${part}` : `${kind}:${id}`;
+    return {kind, id, key, url,
+      ...(part == null ? {} : {part}),
       start:parseTime(u.searchParams.get('start') ?? u.searchParams.get('t') ?? new URLSearchParams(u.hash.slice(1)).get('t')),
       end:parseTime(u.searchParams.get('end'))};
   } catch { return null; }
@@ -117,7 +130,7 @@ export function noteMetadata(fields,names) {
 export function validateSegment(row) {
   const source = identifySource(row.url);
   const start = parseTime(row.start), end = parseTime(row.end);
-  if (!source) throw new Error('YouTubeまたはNetflixの動画URLを入力してください。');
+  if (!source) throw new Error('YouTube、Netflix、bilibiliの動画URLを入力してください。');
   if (start == null || end == null) throw new Error('開始と終了を秒数または 01:23.500 形式で入力してください。');
   if (end <= start) throw new Error('終了は開始より後にしてください。');
   if (end - start > 120) throw new Error('1件の音声は120秒以内にしてください。');

@@ -1,11 +1,23 @@
-# RL Study 1.0.2 — Firefox review
+# RL Study 1.1.2 — Firefox review
 
-The extension directory contains the readable extension source and unchanged release assets. Two generated files are omitted. From this directory use Node.js 22+ with npm and Python 3.14. No accounts or API keys are needed to build.
+## Firefox AMO
+
+Netflix、YouTube、bilibili の再生バー付近の RL ボタンで字幕学習を切り替えます。初期値はオンです。切り替えた状態はサイト別に Firefox 内に保存されます。字幕一覧を × で折りたたんでも字幕は残るので、停止には RL OFF を使ってください。
+
+bilibili 日本語版の /ja/video/ と /video/ に対応します。中国語の動画では歯車から中国語を選んでください。別配信の字幕が必要です。視聴権限やログイン状態により字幕が取得できないことがあります。動画とパートの識別子を api.bilibili.com に送信し、ログイン状態を利用して字幕一覧を調べます。字幕本体の取得時は Cookie を送信しません。
+
+Firefox で about:debugging#/runtime/this-firefox を開き、「一時的なアドオンを読み込む」から extension/manifest.json を選択して動画タブを再読み込みします。Firefox の再起動で一時版は解除されます。
+
+Run `node --test` for the unit tests. For the simulated player checks, install Playwright with `npm install --no-save playwright`, run `npx playwright install firefox`, then `node checks/player.cjs`. These tests mock the sites and extension messaging.
+
+## Build
+
+The extension directory contains the readable extension source and unchanged release assets. The two generated files are included and can be rebuilt. From this directory use Node.js 22+ with npm and Python 3.14. No accounts or API keys are needed to build.
 
     npm ci
     node build.cjs extension/vendor/jszip.js
     python entities.py
-    python -c "import shutil; shutil.copyfile('entities.js','extension/src/entities.js'); shutil.make_archive('RL-Study-1.0.2','zip','extension')"
+    python -c "import shutil; shutil.copyfile('entities.js','extension/src/entities.js'); shutil.make_archive('RL-Study-1.1.2','zip','extension')"
 
 Compare extracted files using SHA256SUMS. ZIP metadata and ordering can differ. The only build-time downloads are the locked npm packages. No build tool runs in the extension.
 
@@ -19,7 +31,7 @@ Compare extracted files using SHA256SUMS. ZIP metadata and ordering can differ. 
 
 ## Data flow and testing
 
-The required categories are browsingActivity and websiteContent. The extension uses video URLs, identifiers and caption requests with YouTube and Netflix and their caption delivery hosts. YouTube translation is requested through its caption service. Netflix machine translation is opt-in via the settings selector and sends subtitle text and language codes to the user's local LibreTranslate server at http://127.0.0.1:5000/translate. No analytics or developer backend. Favorites, media, preferences and conversion history are local. Export opens source videos for playback and produces an APKG locally. Recorded media availability depends on the browser and content restrictions.
+The required categories are browsingActivity and websiteContent. The extension uses video URLs, identifiers and caption requests with YouTube, Netflix, Bilibili and their caption delivery hosts. YouTube translation is requested through its caption service. Netflix and Bilibili machine translation is opt-in via the settings selector and sends subtitle text and language codes to the user's local LibreTranslate server at http://127.0.0.1:5000/translate. No analytics or developer backend. Favorites, media, preferences and conversion history are local. Export opens source videos for playback and produces an APKG locally. Recorded media availability depends on the browser and content restrictions.
 
 Open a captioned YouTube video. Select English or Chinese and a target language in the gear menu. Check captions, pinyin, vocabulary, star, saved list and AP. The arrow opens the local library. Select a saved phrase with Japanese translation and export. Netflix requires an account. No Netflix credentials are needed for the YouTube flow.
 

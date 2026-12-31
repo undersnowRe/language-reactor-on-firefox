@@ -318,7 +318,7 @@ async function convertAll(batch=deck) {
 }
 function rebuildFilter() {
   const previous=$('filter').value,keys=new Map();
-  for(const row of deck.rows) {const s=identifySource(row.url);if(s)keys.set(s.key,`${s.kind==='youtube'?'YouTube':'Netflix'} · ${s.id}`);}
+  for(const row of deck.rows) {const s=identifySource(row.url);if(s)keys.set(s.key,`${s.kind==='youtube'?'YouTube':s.kind==='bilibili'?'Bilibili':'Netflix'} · ${s.id}`);}
   $('filter').replaceChildren(el('option',{value:'all'},'すべての動画'),...Array.from(keys,([key,label])=>el('option',{value:key},label)),el('option',{value:'unknown'},'URLのないカード'));
   if([...$('filter').options].some(o=>o.value===previous))$('filter').value=previous;
 }
@@ -328,7 +328,7 @@ async function refresh(silent=false) {
     const connected=session.connected;
     $('connectionBadge').textContent=connected?'接続中':'未接続';
     $('connectionBadge').className=`pill ${connected?'connected':''}`;
-    $('sourceTitle').textContent=connected?(session.source.title || session.source.url):'YouTube / Netflixを開いて接続';
+    $('sourceTitle').textContent=connected?(session.source.title || session.source.url):'YouTube / Netflix / Bilibiliを開いて接続';
     $('sourceInfo').textContent=connected?`接続先: ${identifySource(session.source.url)?.url ?? session.source.url}`:'動画を一度再生し、そのタブでツールバーの拡張機能ボタンを押すと接続できます。';
     $('disconnect').disabled=!connected;
     if(session.connectionError)notice(`接続エラー: ${session.connectionError}`,'error');
@@ -475,7 +475,7 @@ async function favorites(){
  const stored=await browser.storage.local.get(null);
  records=Object.entries(stored).filter(([k])=>k.startsWith('fav:')).reverse().map(([key,c])=>{
    const src=identifySource(c.url);
-   return {...c,key,src,platform:src?.kind==='youtube'?'YouTube':src?'Netflix':'不明',
+   return {...c,key,src,platform:src?.kind==='youtube'?'YouTube':src?.kind==='bilibili'?'Bilibili':src?'Netflix':'不明',
     japanese:stored['question:'+key]??(c.japanese||((c.target||'ja')==='ja'?c.ja:'')||''),
     exported:stored['exported:'+key]===(c.savedAt||1)};
  });

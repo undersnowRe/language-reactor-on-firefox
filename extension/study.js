@@ -34,7 +34,7 @@ function identifySource(value) {
     const u = new URL(decodeEntities(value));
     if (u.protocol !== 'https:' || u.username || u.password || u.port) return null;
     const host = u.hostname.toLowerCase();
-    let kind, id;
+    let kind, id, url, part;
     if (['youtube.com', 'www.youtube.com', 'm.youtube.com'].includes(host)) {
       kind = 'youtube';
       id = u.pathname === '/watch' ? u.searchParams.get('v') : /^\/(?:shorts|embed|live)\/([^/]+)/.exec(u.pathname)?.[1];
@@ -42,10 +42,23 @@ function identifySource(value) {
       kind = 'youtube'; id = u.pathname.slice(1).split('/')[0];
     } else if (host === 'netflix.com' || host === 'www.netflix.com') {
       kind = 'netflix'; id = /^\/watch\/(\d+)/.exec(u.pathname)?.[1];
+    } else if (host === 'bilibili.com' || host === 'www.bilibili.com') {
+      kind = 'bilibili';
+      const m = /^\/(?:ja\/)?video\/(BV[0-9A-Za-z]+|av\d+)\/?$/i.exec(u.pathname);
+      if (m) {
+        id = /^av\d+$/i.test(m[1]) ? 'av' + m[1].slice(2) : 'BV' + m[1].slice(2);
+        const raw = u.searchParams.get('p');
+        part = raw == null || raw === '' ? 1 : (/^\d+$/.test(raw) ? Number(raw) : NaN);
+        if (!Number.isSafeInteger(part) || part < 1) { id = null; part = undefined; }
+      }
     }
     if (!id || (kind === 'youtube' && !/^[\w-]{11}$/.test(id))) return null;
-    const url = kind === 'youtube' ? `https://www.youtube.com/watch?v=${id}` : `https://www.netflix.com/watch/${id}`;
-    return {kind, id, key:`${kind}:${id}`, url,
+    if (kind === 'youtube') url = `https://www.youtube.com/watch?v=${id}`;
+    else if (kind === 'netflix') url = `https://www.netflix.com/watch/${id}`;
+    else url = `https://www.bilibili.com/ja/video/${id}?p=${part}`;
+    const key = kind === 'bilibili' ? `${kind}:${id}:p${part}` : `${kind}:${id}`;
+    return {kind, id, key, url,
+      ...(part == null ? {} : {part}),
       start:parseTime(u.searchParams.get('start') ?? u.searchParams.get('t') ?? new URLSearchParams(u.hash.slice(1)).get('t')),
       end:parseTime(u.searchParams.get('end'))};
   } catch { return null; }
@@ -117,7 +130,7 @@ function noteMetadata(fields,names) {
 function validateSegment(row) {
   const source = identifySource(row.url);
   const start = parseTime(row.start), end = parseTime(row.end);
-  if (!source) throw new Error('YouTubeまたはNetflixの動画URLを入力してください。');
+  if (!source) throw new Error('YouTube、Netflix、bilibiliの動画URLを入力してください。');
   if (start == null || end == null) throw new Error('開始と終了を秒数または 01:23.500 形式で入力してください。');
   if (end <= start) throw new Error('終了は開始より後にしてください。');
   if (end - start > 120) throw new Error('1件の音声は120秒以内にしてください。');
@@ -202,11 +215,11 @@ const monoButtonCss=`
 `;
 if(globalThis.__rlStudyMounted)return;
 globalThis.__rlStudyMounted=true;
-let host,expand,enableExport;
+let host,openFromToolbar,enableExport;
 browser.runtime.onMessage.addListener(msg=>{
  if(!['toggle','enable-export-subtitles'].includes(msg.type))return;
  if(!host?.isConnected)openStudy();
- if(msg.type==='toggle')expand?.(true);
+ if(msg.type==='toggle')openFromToolbar?.();
  else enableExport?.();
  return Promise.resolve(true);
 });
@@ -493,6 +506,8 @@ function openStudy(){
  }
  const ap=el('ap');
  let auto=false,apEdited=false,held=null,heldTime=0,watch=null,lastTime=null,awake=0;
+ const rlKey='studyRl:'+source.kind;
+ let rlUserToggled=false;
  function setAP(on){
    auto=!!on;held=null;lastTime=null;
    ap.setAttribute('aria-checked',String(auto));
@@ -508,6 +523,7 @@ function openStudy(){
  let sawSeekBar=false,monoBtn=null,monoFallback=null,monoStyle=null;
  const MONO_ON='#a8c7fa',MONO_OFF='#c7c7cc';
  const MONO_VOLUME_SELECTOR='[data-uia="control-volume"], [data-uia="control-mute"], [data-uia^="control-volume"], [data-uia^="control-mute"], [data-uia="volume-control"], [data-uia="control-audio"]';
+ const MONO_YT_VOLUME_SELECTORS=['.ytp-volume-area','.ytp-volume-panel','.ytp-mute-button'];
  function monoActive(){return folded||!el('tools').hidden}
  function paintMonoButton(btn){
    if(!btn)return;
@@ -547,11 +563,12 @@ function openStudy(){
    paintMonoButton(btn);
    return btn;
  }
- function toggleMono(){
-   if(monoActive())expand(false);
-   else enableExport();
-   syncMonoState();
+ function setStudyEnabled(on){
+   rlUserToggled=true;
+   if(on)enableExport();else expand(false);
+   browser.storage.local.set({[rlKey]:on}).catch(()=>info('オン・オフの設定を保存できませんでした'));
  }
+ function toggleMono(){setStudyEnabled(!monoActive())}
  function isVolumeRelated(node,volume){
    if(node===volume||volume.contains(node)||node.contains(volume))return true;
    const uia=(node.getAttribute?.('data-uia')||'').toLowerCase();
@@ -560,6 +577,14 @@ function openStudy(){
    return /(?:volume|mute|音量|消音|ミュート)/.test(label);
  }
  function findMonoVolume(){
+   if(source.kind==='youtube'){
+     const scope=document.querySelector('#movie_player') || document;
+     for(const sel of MONO_YT_VOLUME_SELECTORS){
+       const n=[...scope.querySelectorAll(sel)].find(el=>el.isConnected && !el.closest('.rl-mono-button'));
+       if(n) return n;
+     }
+     return null;
+   }
    for(const n of document.querySelectorAll(MONO_VOLUME_SELECTOR)){
      if(n.isConnected&&!n.closest('.rl-mono-button'))return n;
    }
@@ -606,8 +631,8 @@ function openStudy(){
    btn.style.bottom=bottom+'px';
  }
  function syncMonoControls(shown,control,box){
-   if(source.kind!=='netflix'){removeNativeMono();removeFallbackMono();return}
-   const volume=findMonoVolume(),group=volume?volumeGroup(volume):null;
+   const volume=source.kind==='bilibili'?document.querySelector('.bpx-player-ctrl-volume'):findMonoVolume();
+   const group=volume&&source.kind==='netflix'?volumeGroup(volume):volume;
    if(group&&group.parentNode){
      if(monoFallback)removeFallbackMono();
      ensureMonoStyle();
@@ -631,7 +656,8 @@ function openStudy(){
    el('steps').hidden=ap.hidden;
  const now=Date.now();
    const yt=source.kind==='youtube';
-   const control=yt?document.querySelector('#movie_player .ytp-chrome-bottom'):
+   const control=source.kind==='bilibili'?(document.querySelector('.bpx-player-control-bottom')||document.querySelector('.bpx-player-control-wrap')):
+     yt?document.querySelector('#movie_player .ytp-chrome-bottom'):
      document.querySelector('[data-uia="timeline"], [data-uia="scrubber"], .watch-video--progress-bar')||document.querySelector('.watch-video--bottom-controls-container')||document.querySelector('[data-uia="controls-standard"]');
    if(control)sawSeekBar=true;
    let shown=control?!control.closest('.ytp-autohide')&&control.getClientRects().length>0:!sawSeekBar&&now<awake;
@@ -641,7 +667,7 @@ function openStudy(){
    }
     const box=shown&&control?.getBoundingClientRect();
     if(box&&(box.top>=innerHeight||box.bottom<=0))shown=false;
-    const edge=yt||!shown?null:box&&box.top>innerHeight*.5?Math.round(box.top):Math.round(innerHeight*.82);
+    const edge=source.kind!=='netflix'||!shown?null:box&&box.top>innerHeight*.5?Math.round(box.top):Math.round(innerHeight*.82);
     if(edge!==seekTop){seekTop=edge;schedule()}
     el('launch').classList.toggle('visible',shown);
    syncMonoControls(shown,control,box);
@@ -762,7 +788,7 @@ function openStudy(){
  }
 
  }
- expand=on=>{
+ const expand=on=>{
    folded=false;
    el('tools').hidden=!on;el('launch').hidden=on;
    if(!on)restoreSize();else if(lines.length)follow();
@@ -771,13 +797,13 @@ function openStudy(){
    syncMonoState();
  };
  expand(false);
- el('launch').onclick=()=>{expand(true);if(!lines.length&&!subtitleLoader.loading)subtitleLoader.load()};
+ openFromToolbar=el('launch').onclick=()=>folded?expand(true):setStudyEnabled(true);
  function fold(){
    folded=true;el('tools').hidden=true;el('launch').hidden=false;
    if(source.kind!=='youtube'||document.fullscreenElement)restoreSize();
    draw();notifyPlayer=true;schedule();syncMonoState();
  }
- el('x').onclick=()=>lines.length?fold():expand(false);
+ el('x').onclick=()=>lines.length?fold():setStudyEnabled(false);
  enableExport=()=>{
    if(!folded&&el('tools').hidden)expand(true);
    if(!lines.length&&!subtitleLoader.loading)subtitleLoader.load();
@@ -800,17 +826,18 @@ function openStudy(){
  library=new Map([...saved].map(k=>[k,data[k]]));
  if(mode==='favorites')renderList();
  const machineOption=el('translationMode').querySelector?.('[value="machine"]');
- if(machineOption)machineOption.textContent=source.kind==='netflix'?'機械翻訳（要ローカルLibreTranslate）':'機械翻訳（YouTube）';
+ if(machineOption)machineOption.textContent=source.kind!=='youtube'?'機械翻訳（要ローカルLibreTranslate）':'機械翻訳（YouTube）';
  if(!edited){el('target').value=data.studyTarget||'ja';el('lang').value=data.studyLang||'en';translationMode=data[modeKey]||'auto';el('translationMode').value=translationMode}
  star();
  void autoStart();
  async function autoStart(){
+   if(data[rlKey]===false||rlUserToggled)return;
    const allowed=await browser.runtime.sendMessage({type:'study-start'}).catch(()=>null);
-   if(!allowed?.enabled||edited||!root.isConnected)return;
+   if(!allowed?.enabled||rlUserToggled||edited||!root.isConnected)return;
    expand(true);
    const limit=Date.now()+15000;
-   while(!video()?.readyState&&Date.now()<limit&&root.isConnected&&!edited)await new Promise(r=>setTimeout(r,250));
-   if(!edited&&root.isConnected&&(folded||!el('tools').hidden)&&identifySource(location.href)?.key===source.key)await subtitleLoader.load();
+   while(!video()?.readyState&&Date.now()<limit&&root.isConnected&&!edited&&!rlUserToggled)await new Promise(r=>setTimeout(r,250));
+   if(!rlUserToggled&&!edited&&root.isConnected&&(folded||!el('tools').hidden)&&identifySource(location.href)?.key===source.key)await subtitleLoader.load();
  }
  });
  function star(){
@@ -893,7 +920,7 @@ function openStudy(){
  const currentVideo=()=>id===subtitleLoader.revision&&root.isConnected&&identifySource(location.href)?.key===source.key;
  const orig=await retryTrack(()=>track(lang),currentVideo);
  orig.sort((a,b)=>a.start-b.start);lines=pair(orig,[]);renderList();draw();
- const local=translationMode==='machine'&&source.kind==='netflix';
+ const local=translationMode==='machine'&&source.kind!=='youtube';
  async function translated(language){
    if(!local)return track(language,lang);
    const result=[];
