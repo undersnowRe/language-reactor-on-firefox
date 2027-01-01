@@ -1,5 +1,9 @@
 # RL Study 1.1.4 — Firefox review
 
+## v1.1.4-rc.1
+
+YouTube、Netflix、bilibili のシークバーに合わせて学習用の操作ボタンを表示します。字幕送り・リピート・自動停止を一列にまとめ、字幕はその上に配置します。bilibili のミニプレーヤー中は学習画面を退避し、通常表示に戻ると復帰します。
+
 ## Firefox AMO
 
 Netflix、YouTube、bilibili の再生バー付近の RL ボタンで字幕学習を切り替えます。初期値はオンです。切り替えた状態はサイト別に Firefox 内に保存されます。字幕一覧を × で折りたたんでも字幕は残るので、停止には RL OFF を使ってください。

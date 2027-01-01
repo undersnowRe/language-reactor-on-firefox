@@ -40,7 +40,7 @@ function matches(el, sel){ if(!el||!el.tagName) return false; sel=sel.trim(); if
 }
 function queryAll(root, sel){ const out=[]; const seen=new Set(); for(const part of sel.split(',').map(s=>s.trim()).filter(Boolean)){ const tokens=part.split(/\s+/).filter(Boolean); walk(root, node=>{ if(!matches(node,tokens[tokens.length-1])) return; let ok=true; let cur=node.parentNode; for(let i=tokens.length-2;i>=0;i--){ let found=false; while(cur && cur!==root.parentNode){ if(matches(cur,tokens[i])){ found=true; cur=cur.parentNode; break; } cur=cur.parentNode; } if(!found){ ok=false; break; } } if(ok&&!seen.has(node)){ seen.add(node); out.push(node); } }); } return out; }
 function walk(root,fn){ for(const c of (root.children||[])){ fn(c); walk(c,fn); } }
-function makeShadow(host){ const root=makeEl('#shadow',host.ownerDocument); root.host=host; const byId=new Map(); root.getElementById=(id)=>byId.get(id)||null; root.querySelector=(sel)=>queryAll(root,sel)[0]||null; root.querySelectorAll=(sel)=>queryAll(root,sel); let _html=''; Object.defineProperty(root,'innerHTML',{get(){return _html;}, set(v){ _html=String(v); root.children.length=0; byId.clear(); const style=makeEl('style',host.ownerDocument); style.textContent=_html; root.appendChild(style); const ids=['launch','steps','forward','again','back','ap','tools','all','vocab','favorites','gear','lib','x','settings','lang','target','translationMode','ruby','captionScale','captionScaleValue','captionLift','captionLiftValue','resetCaption','list','info','stage','row','words','original','line','save','ja']; for(const id of ids){ const tag=['lang','target','translationMode'].includes(id)?'select':['ruby','captionScale','captionLift'].includes(id)?'input':['launch','forward','again','back','ap','all','vocab','favorites','gear','lib','x','resetCaption','save'].includes(id)?'button':'div'; const e=makeEl(tag,host.ownerDocument); e.id=id; if(tag==='select'){ const addOpt=(val)=>{ const o=makeEl('option',host.ownerDocument); o.value=val; o.textContent=val; e.appendChild(o); }; if(id==='lang'){ ['en','zh-Hans','zh-Hant'].forEach(addOpt); e.value='en'; } if(id==='target'){ ['ja','en','zh-Hans','zh-Hant','ko','es','fr','de','off'].forEach(addOpt); e.value='ja'; } if(id==='translationMode'){ ['auto','cc','machine'].forEach(addOpt); e.value='auto'; } e.querySelector=(sel)=>{ const m=sel.match(/^\[value="([^"]+)"\]$/); return m? e.children.find(c=>c.value===m[1])||null : null; }; } if(id==='ruby'){ e.type='checkbox'; e.checked=true; } if(id==='captionScale'){ e.type='range'; e.value='100'; } if(id==='captionLift'){ e.type='range'; e.value='0'; } byId.set(id,e); root.appendChild(e);} const nav=makeEl('nav',host.ownerDocument); for(const id of ['all','vocab','favorites','gear','lib','x']) nav.appendChild(byId.get(id)); byId.get('tools').appendChild(nav); byId.get('tools').appendChild(byId.get('settings')); byId.get('tools').appendChild(byId.get('list')); byId.get('tools').appendChild(byId.get('info')); byId.get('steps').append(byId.get('forward'),byId.get('again'),byId.get('back')); byId.get('original').append(byId.get('line'),byId.get('save')); byId.get('words').append(byId.get('original'),byId.get('ja')); byId.get('row').appendChild(byId.get('words')); byId.get('stage').appendChild(byId.get('row')); }}); return root; }
+function makeShadow(host){ const root=makeEl('#shadow',host.ownerDocument); root.host=host; const byId=new Map(); root.getElementById=(id)=>byId.get(id)||null; root.querySelector=(sel)=>queryAll(root,sel)[0]||null; root.querySelectorAll=(sel)=>queryAll(root,sel); let _html=''; Object.defineProperty(root,'innerHTML',{get(){return _html;}, set(v){ _html=String(v); root.children.length=0; byId.clear(); const style=makeEl('style',host.ownerDocument); style.textContent=_html; root.appendChild(style); const ids=['launch','actions','steps','forward','again','back','ap','tools','all','vocab','favorites','gear','lib','x','settings','lang','target','translationMode','ruby','captionScale','captionScaleValue','captionLift','captionLiftValue','resetCaption','list','info','stage','row','words','original','line','save','ja']; for(const id of ids){ const tag=['lang','target','translationMode'].includes(id)?'select':['ruby','captionScale','captionLift'].includes(id)?'input':['launch','forward','again','back','ap','all','vocab','favorites','gear','lib','x','resetCaption','save'].includes(id)?'button':'div'; const e=makeEl(tag,host.ownerDocument); e.id=id; if(tag==='select'){ const addOpt=(val)=>{ const o=makeEl('option',host.ownerDocument); o.value=val; o.textContent=val; e.appendChild(o); }; if(id==='lang'){ ['en','zh-Hans','zh-Hant'].forEach(addOpt); e.value='en'; } if(id==='target'){ ['ja','en','zh-Hans','zh-Hant','ko','es','fr','de','off'].forEach(addOpt); e.value='ja'; } if(id==='translationMode'){ ['auto','cc','machine'].forEach(addOpt); e.value='auto'; } e.querySelector=(sel)=>{ const m=sel.match(/^\[value="([^"]+)"\]$/); return m? e.children.find(c=>c.value===m[1])||null : null; }; } if(id==='ruby'){ e.type='checkbox'; e.checked=true; } if(id==='captionScale'){ e.type='range'; e.value='100'; } if(id==='captionLift'){ e.type='range'; e.value='0'; } byId.set(id,e); root.appendChild(e);} const nav=makeEl('nav',host.ownerDocument); for(const id of ['all','vocab','favorites','gear','lib','x']) nav.appendChild(byId.get(id)); byId.get('tools').appendChild(nav); byId.get('tools').appendChild(byId.get('settings')); byId.get('tools').appendChild(byId.get('list')); byId.get('tools').appendChild(byId.get('info')); byId.get('steps').append(byId.get('forward'),byId.get('again'),byId.get('back')); byId.get('original').append(byId.get('line'),byId.get('save')); byId.get('words').append(byId.get('original'),byId.get('ja')); byId.get('row').appendChild(byId.get('words')); byId.get('stage').appendChild(byId.get('row')); }}); return root; }
 function makeDoc(){ const byId=new Map(); const listeners=new Map(); const doc={body:makeEl('body'),documentElement:makeEl('html'),head:makeEl('head'),fullscreenElement:null,title:'Test',_byId:byId,children:[],getElementById(id){ return byId.get(id)||findById(doc,id); },createElement(tag){ const el=makeEl(tag,doc); if(tag==='div') el.attachShadow=()=>{ const sr=makeShadow(el); el.shadowRoot=sr; return sr; }; if(tag==='canvas'){ el.getContext=()=>({drawImage(){}}); el.toDataURL=()=>'data:image/jpeg;base64,AAA'; el.width=0; el.height=0; } return el; },createDocumentFragment(){ return makeEl('#frag',doc); },createTextNode(t){ return makeText(t); },querySelector(sel){ return queryAll(doc,sel)[0]||null; },querySelectorAll(sel){ return queryAll(doc,sel); },addEventListener(type,fn){ if(!listeners.has(type)) listeners.set(type,[]); listeners.get(type).push(fn); },removeEventListener(type,fn){ const a=listeners.get(type)||[]; const i=a.indexOf(fn); if(i>=0) a.splice(i,1); },dispatchEvent(ev){ (listeners.get(ev?.type)||[]).slice().forEach(fn=>fn(ev)); }}; doc.body.parentNode=doc; doc.head.parentNode=doc; doc.documentElement.parentNode=doc; doc.children=[doc.documentElement,doc.head,doc.body]; return doc; }
 function findById(root,id){ for(const c of (root.children||[])){ if(c.id===id) return c; const f=findById(c,id); if(f) return f; } return null; }
 function findAllByClass(root, cls, out=[]){ for(const c of (root.children||[])){ if((c.className||'').split(/\s+/).includes(cls)) out.push(c); findAllByClass(c,cls,out); } return out; }
@@ -50,7 +50,7 @@ async function flush(){ await new Promise(r=>setTimeout(r,80)); }
 function setup({url, storageData={}}){
   delete globalThis.__rlStudyMounted; delete globalThis.__rlCue11; delete globalThis.RLStudySubtitles; delete globalThis.pinyinPro;
   const doc=makeDoc();
-  globalThis.window={innerWidth:1280,innerHeight:900,devicePixelRatio:1,dispatchEvent(){},addEventListener(){},removeEventListener(){},getComputedStyle(){return {display:'block',visibility:'visible',opacity:'1'};},matchMedia(){return {matches:false};},open(){} };
+  globalThis.window={innerWidth:1280,innerHeight:900,devicePixelRatio:1,dispatchEvent(){},addEventListener(){},removeEventListener(){},getComputedStyle(el){return {display:el?.style?.display||'block',visibility:el?.style?.visibility||'visible',opacity:el?.style?.opacity===''?'1':(el?.style?.opacity||'1'),position:el?._computedPosition||el?.style?.position||'static'};},matchMedia(){return {matches:false};},open(){},scrollTo(x,y){ if(typeof x==='object'){ this.scrollY=x.top??this.scrollY; this.scrollX=x.left??this.scrollX; } else { this.scrollX=x; this.scrollY=y; } globalThis.__rlScrollToCalls=(globalThis.__rlScrollToCalls||0)+1; },scrollY:0,scrollX:0 };
   globalThis.document=doc; globalThis.location={href:url};
   globalThis.getComputedStyle=globalThis.window.getComputedStyle; globalThis.innerWidth=1280; globalThis.innerHeight=900; globalThis.HTMLElement=Object; globalThis.Node=Object;
   globalThis.ResizeObserver=class{observe(){}disconnect(){}}; globalThis.requestAnimationFrame=(fn)=>setTimeout(()=>{if(globalThis.document===doc)fn(Date.now())},0); globalThis.cancelAnimationFrame=(id)=>clearTimeout(id); globalThis.matchMedia=()=>({matches:false});
@@ -292,4 +292,80 @@ test('partially visible bilibili rail is pushed down even with a split player', 
   assert.equal(env.up.nextSibling.style.height,'473px');
   assert.equal(env.up.nextSibling.style.marginBottom,'12px');
   assert.equal(env.up.nextSibling.nextSibling,env.rec);
+});
+
+test('bilibili native mini player suspends study overlay and restores on return', async t => {
+  const env = setupBilibili();
+  t.after(env.cleanup);
+  globalThis.__rlScrollToCalls = 0;
+  loadStudy();
+  await waitFor(()=>getShadow(env.doc));
+  await waitFor(()=>{ const s=getShadow(env.doc).getElementById('tools').style; return s && s.width==='350px'; });
+  await flush();
+
+  const shadow=getShadow(env.doc);
+  const host = env.doc.getElementById('rl-study-overlay') || findById(env.doc,'rl-study-overlay');
+  const tools = shadow.getElementById('tools');
+  const spacer = env.up.nextSibling;
+  assert.ok(spacer && spacer.isConnected, 'spacer present before mini mode');
+  assert.equal(tools.hidden, false);
+  assert.equal(host.style.display, 'block');
+  assert.equal(env.inner.style.position, 'static');
+  assert.equal(env.inner.style.top, 'auto');
+  assert.equal(host.hasAttribute('data-rl-bili-caption'), false);
+  host.setAttribute('data-rl-bili-caption', ''); // simulate active caption state
+
+  // Enter Bilibili native mini-player mode (floating fixed container, small video rect).
+  env.playerContainer._computedPosition = 'fixed';
+  env.video._rect = {top:572,left:0,right:204,bottom:752,width:204,height:180};
+  env.video.getBoundingClientRect = () => env.video._rect;
+  // playerWrap is offscreen in real geometry; keep it around for realism.
+  globalThis.window.scrollY = 700;
+  globalThis.window.dispatchEvent(new Event('scroll'));
+  await waitFor(()=>{
+    const h = env.doc.getElementById('rl-study-overlay') || findById(env.doc,'rl-study-overlay');
+    return h && h.style.display === 'none';
+  }, {timeout:1500});
+
+  assert.equal(host.style.display, 'none', 'overlay hidden in mini mode');
+  assert.equal(spacer.isConnected, false, 'spacer released in mini mode');
+  assert.equal(env.inner.style.position, 'sticky', 'sticky restored in mini mode');
+  assert.equal(env.inner.style.top, '10px', 'sticky top restored in mini mode');
+  assert.equal(host.hasAttribute('data-rl-bili-dock'), false, 'dock attribute removed');
+  assert.equal(host.hasAttribute('data-rl-bili-caption'), false, 'native captions allowed in mini mode');
+  assert.equal(tools.hidden, false, 'tools state preserved while suspended');
+  // No spacer oscillation/reinsertion across subsequent ticks.
+  const scrollCalls = globalThis.__rlScrollToCalls || 0;
+  await flush(); await flush();
+  assert.equal(spacer.isConnected, false, 'spacer stays released');
+  assert.equal(env.inner.style.position, 'sticky');
+  assert.equal(host.style.display, 'none');
+  assert.ok((globalThis.__rlScrollToCalls||0) <= scrollCalls + 1, 'no repeated scroll jumps from spacer removal');
+
+  // Return to normal player layout.
+  env.playerContainer._computedPosition = '';
+  env.video._rect = {top:168,left:71,right:830,bottom:595,width:759,height:427};
+  env.video.getBoundingClientRect = () => env.video._rect;
+  globalThis.window.dispatchEvent(new Event('resize'));
+  await waitFor(()=>{
+    const h = env.doc.getElementById('rl-study-overlay') || findById(env.doc,'rl-study-overlay');
+    const s = shadow.getElementById('tools').style;
+    return h && h.style.display === 'block' && s && s.width === '350px';
+  }, {timeout:2000});
+  await flush();
+
+  assert.equal(host.style.display, 'block', 'overlay restored after mini mode');
+  assert.equal(tools.hidden, false, 'tools still open');
+  const spacer2 = env.up.nextSibling;
+  assert.ok(spacer2 && spacer2.isConnected, 'spacer restored');
+  assert.equal(spacer2.style.height, '473px');
+  assert.equal(spacer2.nextSibling, env.rec);
+  assert.equal(env.inner.style.position, 'static', 'sticky neutralized after restore');
+  assert.equal(env.inner.style.top, 'auto');
+  assert.equal(host.hasAttribute('data-rl-bili-dock'), true, 'dock restored');
+  const s = tools.style;
+  assert.equal(s.top, '168px');
+  assert.equal(s.height, '473px');
+  assert.equal(s.left, '860px');
+  assert.equal(s.width, '350px');
 });

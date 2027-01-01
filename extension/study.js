@@ -402,11 +402,29 @@ function openStudy(){
 #ap[aria-checked=true] i{background:#a8c7fa}
 #ap[aria-checked=true] i:before{background:#10355c}
 @media(hover:none){#list .cue .pin{opacity:1}}
+#actions{position:absolute;transform:translateX(-50%);display:inline-flex;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;background:rgba(20,20,24,.58);backdrop-filter:saturate(120%) blur(2px);box-shadow:0 2px 10px rgba(0,0,0,.28);pointer-events:auto;z-index:2;max-width:calc(100vw - 16px);transition:opacity .18s ease}
+#actions[hidden]{display:none!important}
+:host([data-rl-bili-fullscreen]) #tools{display:none!important}
+#actions:not(.visible):not(:focus-within){opacity:0;pointer-events:none;transition:none}
+#actions.visible,#actions:focus-within{opacity:1;pointer-events:auto}
+#actions #steps{position:static;transform:none;display:inline-flex;align-items:center;gap:8px;margin:0;visibility:visible}
+#actions #steps[hidden]{display:none!important}
+#actions #steps:not(.visible):not(:hover):not(:focus-within){visibility:visible}
+#actions #ap{position:static;transform:none;margin:0;opacity:1;pointer-events:auto;display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border-radius:10px;white-space:nowrap}
+#actions #ap[hidden]{display:none!important}
+#actions #ap i{margin:0;flex:0 0 auto}
+#actions button:focus-visible,#actions #ap:focus-visible{outline:2px solid #a8c7fa;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){#actions{transition:none!important}}
 @media(prefers-reduced-motion:reduce){#list .cue{transition:none}}
 </style>
  <button id="launch" title="字幕一覧を開く" hidden>☰</button>
- <div id="steps" hidden><button id="forward" title="次の字幕">›</button><button id="again" title="もう一度">↻</button><button id="back" title="前の字幕">‹</button></div>
+
+  <div id="actions" hidden>
+ <div id="steps" hidden><button id="back" title="前の字幕">‹</button><button id="again" title="もう一度">↻</button><button id="forward" title="次の字幕">›</button></div>
+
  <button id="ap" hidden role="switch" aria-label="字幕ごとに自動停止" aria-checked="false"><i></i>AP</button>
+
+  </div>
 
  <section id="tools"><nav><button id="all">字幕</button><button id="vocab">単語</button><button id="favorites">保存済み</button><button id="gear" title="設定">⚙</button><button id="lib" title="Ankiに書き出す">↗</button><button id="x" title="一覧を閉じる">×</button></nav><div id="settings" hidden><label>原文 <select id="lang"><option value="en">英語</option><option value="zh-Hans">中国語・簡体</option><option value="zh-Hant">中国語・繁体</option></select></label>
  <label>訳 <select id="target"><option value="ja">日本語</option><option value="en">英語</option><option value="zh-Hans">中国語・簡体</option><option value="zh-Hant">中国語・繁体</option><option value="ko">韓国語</option><option value="es">スペイン語</option><option value="fr">フランス語</option><option value="de">ドイツ語</option><option value="off">訳なし</option></select></label>
@@ -562,7 +580,9 @@ function syncBiliSticky(on){
   el.style.top='auto';
 }
  for(const [id,delta] of [['forward',1],['again',0],['back',-1]]){
-   el(id).onclick=()=>{
+   el(id).onclick=e=>{
+     e?.stopPropagation();
+     if(e?.detail)el(id).blur();
      const v=video();if(!lines.length||!v)return;
      const i=active?lines.indexOf(active):lines.findLastIndex(c=>c.start<=v.currentTime);
      seek(lines[Math.max(0,Math.min(lines.length-1,i+delta))]);
@@ -722,30 +742,34 @@ function syncBiliSticky(on){
      if(shown)placeMonoFallback(monoFallback,box,control);
    }
  }
- function updateControls(v){
-   ap.hidden=!lines.length||(!folded&&el('tools').hidden);
-   el('steps').hidden=ap.hidden;
- const now=Date.now();
-   const yt=source.kind==='youtube';
-   const control=source.kind==='bilibili'?(document.querySelector('.bpx-player-control-bottom')||document.querySelector('.bpx-player-control-wrap')):
-     yt?document.querySelector('#movie_player .ytp-chrome-bottom'):
-     document.querySelector('[data-uia="timeline"], [data-uia="scrubber"], .watch-video--progress-bar')||document.querySelector('.watch-video--bottom-controls-container')||document.querySelector('[data-uia="controls-standard"]');
-   if(control)sawSeekBar=true;
-   let shown=control?!control.closest('.ytp-autohide')&&control.getClientRects().length>0:!sawSeekBar&&now<awake;
-   for(let n=control;n&&shown;n=n.parentElement){
+ function visibleControl(node){
+   if(!node?.getClientRects().length || node.closest('.ytp-autohide'))return null;
+   for(let n=node;n;n=n.parentElement){
      const css=getComputedStyle(n);
-     shown=css.display!=='none'&&css.visibility==='visible'&&Number(css.opacity)>0.05;
+     if(css.display==='none'||css.visibility==='hidden'||Number(css.opacity||1)<=.05)return null;
    }
-    const box=shown&&control?.getBoundingClientRect();
-    if(box&&(box.top>=innerHeight||box.bottom<=0))shown=false;
-    const edge=source.kind!=='netflix'||!shown?null:box&&box.top>innerHeight*.5?Math.round(box.top):Math.round(innerHeight*.82);
-    if(edge!==seekTop){seekTop=edge;schedule()}
-    el('launch').classList.toggle('visible',shown);
-   syncMonoControls(shown,control,box);
-   if(ap.hidden)return;
-   const lit=shown||now<awake-2450;
-   el('steps').classList.toggle('visible',lit);
-   ap.classList.toggle('visible',lit||ap.matches(':hover'));
+   const box=node.getBoundingClientRect();
+   return box.top<innerHeight && box.bottom>0 ? box : null;
+ }
+ function updateControls(v,requestLayout=true){
+   const actions=el('actions');
+   ap.hidden=!lines.length||(!folded&&el('tools').hidden);
+   el('steps').hidden=actions.hidden=ap.hidden;
+   const yt=source.kind==='youtube',bili=source.kind==='bilibili';
+   const scope=v.closest(yt?'#movie_player':bili?'.bpx-player-container':'.watch-video--player-view')||document;
+   const control=scope.querySelector(yt?'.ytp-chrome-bottom':bili?'.bpx-player-control-bottom':'.watch-video--bottom-controls-container,[data-uia="controls-standard"]')||
+     document.querySelector(yt?'#movie_player .ytp-chrome-bottom':bili?'.bpx-player-control-bottom':'[data-uia="controls-standard"]');
+   const timeline=scope.querySelector(yt?'.ytp-progress-bar-container':bili?'.bpx-player-progress-wrap':'[data-uia="timeline"],[data-uia="scrubber"],.watch-video--progress-bar');
+   if(control||timeline)sawSeekBar=true;
+   const controlsBox=visibleControl(control);
+   const timelineBox=visibleControl(timeline);
+   const shown=!!(controlsBox||timelineBox)||(!sawSeekBar&&Date.now()<awake);
+   const edge=controlsBox||timelineBox?Math.round(Math.min(controlsBox?.top??Infinity,timelineBox?.top??Infinity)):null;
+   if(edge!==seekTop){seekTop=edge;if(requestLayout)schedule()}
+   el('launch').classList.toggle('visible',shown);
+   syncMonoControls(shown,control||timeline,controlsBox||timelineBox);
+    const showActions=shown&&!actions.hidden;
+   if(actions.classList.contains('visible')!==showActions){actions.classList.toggle('visible',showActions);if(requestLayout)schedule()}
  }
  function checkBoundary(){
    const v=watch;
@@ -788,13 +812,44 @@ function syncBiliSticky(on){
  }
  el('resetCaption').onclick=()=>{displayEdited=true;applyDisplay(100,0);saveDisplay()};
  let subSizeCache=null,notifyPlayer=false,seekTop=null;
+ let biliMiniLast=false;
+ function biliMiniSuspended(v){
+  if(source.kind!=='bilibili'||document.fullscreenElement)return false;
+  const c = v?.closest?.('.bpx-player-container') || document.querySelector('.bpx-player-container');
+  if(!c)return false;
+  const mode=c.getAttribute('data-screen')||c.closest('[data-screen]')?.getAttribute('data-screen');
+  if(mode==='mini')return true;
+  if(mode==='web'||mode==='full')return false;
+  const box=v.getBoundingClientRect();
+  return getComputedStyle(c).position==='fixed'&&box.width<innerWidth*.55&&box.height<innerHeight*.55;
+ }
+ function suspendBiliMini(){
+  const entering=!biliMiniLast;
+  biliMiniLast=true;
+  restoreSize();
+  if(spacer.parentNode){
+    const y=typeof window!=='undefined'?window.scrollY:undefined;
+    const x=typeof window!=='undefined'?window.scrollX:undefined;
+    spacer.remove();
+    if(entering && typeof y==='number' && typeof window?.scrollTo==='function' && Math.abs((window.scrollY||0)-y)>2){
+      try{ window.scrollTo({top:y,left:x||0,behavior:'auto'}); }catch{ window.scrollTo(x||0,y); }
+    }
+  }
+  restoreBiliSticky();
+  root.removeAttribute('data-rl-bili-dock');
+  root.removeAttribute('data-rl-bili-caption');
+  root.style.display='none';
+ }
  function layout(v){
  const yt=source.kind==='youtube';
  const bili=source.kind==='bilibili';
  const player=v.closest(yt?'#movie_player':bili?'.bpx-player-container,#bilibili-player':'.watch-video--player-view, .watch-video')||document.fullscreenElement;
  if(sized&&sized!==player)restoreSize();
  const parent=player?.parentElement;
- const full=!!document.fullscreenElement;
+ const webFull=bili&&((player?.getAttribute('data-screen')||player?.closest('[data-screen]')?.getAttribute('data-screen'))==='web');
+ const full=!!document.fullscreenElement||webFull;
+ if(bili)root.toggleAttribute('data-rl-bili-fullscreen',!!full);
+ if(biliMiniSuspended(v)){ suspendBiliMini(); return; }
  const measured=player?.getBoundingClientRect()||v.getBoundingClientRect();
  const parentRect=parent?.getBoundingClientRect();
  const rect=yt&&!full&&parentRect?.width>0&&parentRect.height>0&&Number.isFinite(parentRect.left)&&Number.isFinite(parentRect.top)&&
@@ -810,7 +865,7 @@ function syncBiliSticky(on){
    :bili&&!full?(document.querySelector('.right-container')||document.querySelector('.right-container-inner')):null;
  const sideBox=side?.getBoundingClientRect();
  const dock=sideBox?.width>=260&&sideBox.left>=left+natural-2&&sideBox.left+sideBox.width<=right+2&&sideBox.top<top+rect.height;
- const open=!el('tools').hidden;
+ const open=!el('tools').hidden&&!(bili&&full);
  const splitWidth=bili
    ? Math.min(350, Math.max(235,span*.335),span*.47)
    : Math.min(500/Math.max(1,window.devicePixelRatio||1),span*.535);
@@ -868,16 +923,17 @@ function syncBiliSticky(on){
  const menu=el('launch').style;
  menu.top=Math.max(0,top+Math.min(36,h*.07))+'px';menu.left=Math.max(0,Math.min(right-46,left+videoWidth-42))+'px';
  const base= Math.min(innerHeight,top+h);
- const nativeTop=!yt&&seekTop!==null?Math.max(top+h*.5,Math.min(base,seekTop)):base;
- const center=Math.max(top+80,Math.min(top+h-Math.min(180,Math.max(96,h*.32)),nativeTop-96));
- el('steps').style.top=center+'px';el('steps').style.left=(left+5)+'px';
- ap.style.left=(left+videoWidth-5)+'px';
- ap.style.top=center+'px';
+ const nativeTop=seekTop===null?base:Math.min(base,seekTop);
+ const actions=el('actions');
+ const actionsTop=Math.max(top+8,nativeTop-(actions.offsetHeight||44)-10);
+ actions.style.left=(left+videoWidth/2)+'px';
+ actions.style.top=actionsTop+'px';
+ const captionLimit=!actions.hidden&&(actions.classList.contains('visible')||actions.contains(shadow.activeElement))?actionsTop-10:nativeTop-12;
  const stage=el('stage').style;
  stage.left=(left+videoWidth/2)+'px';
  stage.width=Math.max(100,videoWidth-88)+'px';
  const defaultEdge=Math.min(base-Math.min(90,Math.max(42,h*.15)),nativeTop-22);
- const captionEdge=Math.min(nativeTop-12,Math.max(top+Math.min(100,h*.6),defaultEdge-h*captionLift/100));
+ const captionEdge=Math.min(captionLimit,Math.max(top+Math.min(100,h*.6),defaultEdge-h*captionLift/100));
  stage.top=captionEdge+'px';
  stage.transform='translate(-50%,-100%)';
  const words=el('words');
@@ -899,7 +955,7 @@ function syncBiliSticky(on){
  const expand=on=>{
    folded=false;
    el('tools').hidden=!on;el('launch').hidden=on;
-   if(!on){restoreSize();if(source.kind==='bilibili'){spacer.remove();restoreBiliSticky();root.removeAttribute('data-rl-bili-dock')}}else if(lines.length)follow();
+   if(!on){el('actions').hidden=true;restoreSize();if(source.kind==='bilibili'){spacer.remove();restoreBiliSticky();root.removeAttribute('data-rl-bili-dock')}}else if(lines.length)follow();
    draw();
    if(watch){notifyPlayer=true;schedule()}
    syncMonoState();
@@ -960,6 +1016,8 @@ function syncBiliSticky(on){
  function mount(){(document.fullscreenElement||document.body).append(root)}
  mount();
  let raf=0,lastLayout=0,queuedAt=0;
+ el('actions').addEventListener('focusin',schedule);
+ el('actions').addEventListener('focusout',schedule);
  const ro=typeof ResizeObserver==='function'?new ResizeObserver(schedule):null;
  function schedule(){
    if(raf)return;
@@ -973,9 +1031,14 @@ function syncBiliSticky(on){
  const v=video();
  if(!v||!root.isConnected)return;
  if(root.parentNode!==(document.fullscreenElement||document.body))mount();
+ if(biliMiniSuspended(v)){ suspendBiliMini(); return; }
+ const returning=biliMiniLast;
+ biliMiniLast=false;
  const r=v.getBoundingClientRect();
  root.style.display=r&&r.width&&r.bottom>0&&r.top<innerHeight?'block':'none';
+ updateControls(v,false);
  if(r)layout(v);
+ if(returning){draw();follow()}
  }
  function observe(v){
  ro?.disconnect();
@@ -1012,7 +1075,7 @@ function syncBiliSticky(on){
  const enabled=(folded||!el('tools').hidden) && lines.length>0;
  el('row').hidden=!enabled||!active;
  root.toggleAttribute('data-has-cues',enabled);
- if(source.kind==='bilibili')root.toggleAttribute('data-rl-bili-caption',enabled && !!active);
+ if(source.kind==='bilibili')root.toggleAttribute('data-rl-bili-caption',!biliMiniSuspended(watch||video()) && enabled && !!active);
  star();
  if(watch&&active)schedule();
  }

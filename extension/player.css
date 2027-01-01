@@ -73,7 +73,7 @@ html:has(#rl-study-overlay[data-has-cues]) video::cue {
 }
 
 /* Keep native captions available whenever the study overlay has no active line. */
-body:has(#rl-study-overlay[data-rl-bili-caption]) .bpx-player-container .bpx-player-subtitle-wrap {
+html:has(#rl-study-overlay[data-rl-bili-caption]) .bpx-player-container .bpx-player-subtitle-wrap {
   visibility: hidden !important;
 }
 

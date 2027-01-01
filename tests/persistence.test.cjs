@@ -101,7 +101,7 @@ function makeShadow(host){
     _html=String(v); root.children.length=0; byId.clear();
     const style=makeEl('style',host.ownerDocument); style.textContent=_html; root.appendChild(style);
     // seed known IDs used by study.js
-    const ids=['launch','steps','forward','again','back','ap','tools','all','vocab','favorites','gear','lib','x','settings','lang','target','translationMode','ruby','captionScale','captionScaleValue','captionLift','captionLiftValue','resetCaption','list','info','stage','row','words','original','line','save','ja'];
+    const ids=['launch','actions','steps','forward','again','back','ap','tools','all','vocab','favorites','gear','lib','x','settings','lang','target','translationMode','ruby','captionScale','captionScaleValue','captionLift','captionLiftValue','resetCaption','list','info','stage','row','words','original','line','save','ja'];
     for(const id of ids){
       const tag=['lang','target','translationMode'].includes(id)?'select':['ruby','captionScale','captionLift'].includes(id)?'input':['launch','forward','again','back','ap','all','vocab','favorites','gear','lib','x','resetCaption','save'].includes(id)?'button':'div';
       const e=makeEl(tag,host.ownerDocument); e.id=id;
@@ -375,8 +375,8 @@ test('YouTube: native button next to volume, fallback when absent, cleanup and n
   await waitFor(()=>natives().length === 1);
   assert.equal(natives().length, 1, 'duplicates deduped');
 
-  // cleanup on navigation (key change)
-  env.setUrl('https://www.youtube.com/watch?v=xxxxxxxxxxx');
+  // Cleanup on leaving the player. Another watch URL would mount a new overlay.
+  env.setUrl('https://www.youtube.com/feed/subscriptions');
   await waitFor(()=>!findById(env.doc,'rl-study-overlay'));
   assert.equal(findAll(env.doc,'rl-mono-native').filter(n=>n.isConnected).length, 0, 'native cleaned on nav');
   assert.equal(env.doc.getElementById('rl-mono-style'), null, 'style cleaned on nav');
