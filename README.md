@@ -1,8 +1,10 @@
-# RL Study 1.1.2 — Firefox review
+# RL Study 1.1.3 — Firefox review
 
 ## Firefox AMO
 
 Netflix、YouTube、bilibili の再生バー付近の RL ボタンで字幕学習を切り替えます。初期値はオンです。切り替えた状態はサイト別に Firefox 内に保存されます。字幕一覧を × で折りたたんでも字幕は残るので、停止には RL OFF を使ってください。
+
+YouTube では広告の終了を待ち、通常の字幕を取得できない場合に動画の「文字起こしを表示」を使います。文字起こしと言語メニューのある動画が対象です。言語の切り替え中は YouTube のパネルが一時的に開きます。
 
 bilibili 日本語版の /ja/video/ と /video/ に対応します。中国語の動画では歯車から中国語を選んでください。別配信の字幕が必要です。視聴権限やログイン状態により字幕が取得できないことがあります。動画とパートの識別子を api.bilibili.com に送信し、ログイン状態を利用して字幕一覧を調べます。字幕本体の取得時は Cookie を送信しません。
 
@@ -17,7 +19,7 @@ The extension directory contains the readable extension source and unchanged rel
     npm ci
     node build.cjs extension/vendor/jszip.js
     python entities.py
-    python -c "import shutil; shutil.copyfile('entities.js','extension/src/entities.js'); shutil.make_archive('RL-Study-1.1.2','zip','extension')"
+    python -c "import shutil; shutil.copyfile('entities.js','extension/src/entities.js'); shutil.make_archive('RL-Study-1.1.3','zip','extension')"
 
 Compare extracted files using SHA256SUMS. ZIP metadata and ordering can differ. The only build-time downloads are the locked npm packages. No build tool runs in the extension.
 

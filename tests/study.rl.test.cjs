@@ -199,3 +199,43 @@ test('Netflix RL button exists and persists OFF/ON', async (t) => {
   btn.click(); await flush();
   assert.equal(env.store['studyRl:netflix'], true);
 });
+
+test('autoStart waits for YouTube pre-roll ad and does not auto-load after ready timeout until ad ends (same video)', async (t) => {
+  const env = setup({url:'https://www.youtube.com/watch?v=abcdefghijk', youtube:true});
+  t.after(env.cleanup);
+
+  const video = env.doc.querySelector('video');
+  video.readyState = 0;
+  const player = env.doc.getElementById('movie_player');
+  player.className = (player.className || '') + ' ad-showing ad-interrupting';
+
+  const calls = [];
+  const realSend = globalThis.browser.runtime.sendMessage.bind(globalThis.browser.runtime);
+  globalThis.browser.runtime.sendMessage = async (msg) => {
+    calls.push(msg);
+    if (msg?.type === 'study-start') return {enabled:true};
+    if (msg?.type === 'study') return {cues:[{start:0,end:1,text:'hi'}]};
+    return realSend(msg);
+  };
+
+  const realNow = Date.now;
+  let now = 1000000;
+  Date.now = () => now;
+  t.after(() => { Date.now = realNow; });
+
+  loadStudy();
+  await waitFor(()=>getShadow(env.doc));
+  await waitFor(()=>calls.some(m=>m?.type==='study-start'), {timeout:2000});
+  await new Promise(r=>setTimeout(r, 120));
+  assert.equal(calls.filter(m=>m?.type==='study').length, 0, 'no subtitle load during pre-roll ad');
+
+  // Expire the 15s ready wait while ad is still showing.
+  now += 16000;
+  await new Promise(r=>setTimeout(r, 400));
+  assert.equal(calls.filter(m=>m?.type==='study').length, 0, 'must not auto-load in ad after ready timeout');
+
+  // Ad ends on same video -> auto-load may proceed.
+  player.className = 'html5-video-player';
+  video.readyState = 4;
+  await waitFor(()=>calls.filter(m=>m?.type==='study').length > 0, {timeout:3000});
+});

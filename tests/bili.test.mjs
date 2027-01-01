@@ -184,3 +184,131 @@ test('readBilibiliTrack throws Japanese errors for missing subtitle/part', async
 test('normalize the BV prefix while preserving the case-sensitive ID', () => {
   assert.equal(identifySource('https://www.bilibili.com/ja/video/bv1Abc123xyZ').id,'BV1Abc123xyZ');
 });
+
+test('readBilibiliTrack gives login guidance when subtitle requires login and no usable subtitle exists', async () => {
+  const fetchImpl = async (url) => {
+    const u = new URL(url);
+    if (u.pathname === '/x/web-interface/view') return {ok: true, status: 200, json: async () => ({code: 0, data: {pages: [{page: 1, cid: 9}]}})};
+    if (u.pathname === '/x/player/v2') return {ok: true, status: 200, json: async () => ({code: 0, data: {need_login_subtitle: true, subtitle: {subtitles: []}}})};
+    throw new Error('unexpected ' + url);
+  };
+  await assert.rejects(
+    () => readBilibiliTrack({kind:'bilibili', id:'BV1Abc123xyZ', part:1}, {needCaptions:true, language:'ja'}, {fetchImpl}),
+    /Bilibiliにログイン/
+  );
+});
+
+test('readBilibiliTrack preserves usable subtitle even when login_subtitle flag is true', async () => {
+  const fetchImpl = async (url) => {
+    const u = new URL(url);
+    if (u.pathname === '/x/web-interface/view') return {ok: true, status: 200, json: async () => ({code: 0, data: {pages: [{page: 1, cid: 9}]}})};
+    if (u.pathname === '/x/player/v2') return {ok: true, status: 200, json: async () => ({code: 0, data: {need_login_subtitle: true, subtitle: {subtitles: [{lan: 'ja', subtitle_url: 'https://i0.hdslb.com/bfs/subtitle/ja.json'}]}}})};
+    if (u.hostname === 'i0.hdslb.com') return {ok: true, status: 200, json: async () => ({body: [{from: 0, to: 1, content: 'こんにちは'}]})};
+    throw new Error('unexpected ' + url);
+  };
+  const result = await readBilibiliTrack({kind:'bilibili', id:'BV1Abc123xyZ', part:1}, {needCaptions:true, language:'ja'}, {fetchImpl});
+  assert.deepEqual(result.cues, [{start: 0, end: 1, text: 'こんにちは'}]);
+});
+
+test('readBilibiliTrack tries next same-language track when first is empty and never requests wrong language', async () => {
+  const calls = [];
+  const fetchImpl = async (url) => {
+    const u = new URL(url);
+    calls.push(u.href);
+    if (u.pathname === '/x/web-interface/view') return {ok: true, status: 200, json: async () => ({code: 0, data: {pages: [{page: 1, cid: 9}]}})};
+    if (u.pathname === '/x/player/v2') return {ok: true, status: 200, json: async () => ({code: 0, data: {subtitle: {subtitles: [
+      {lan: 'en-US', subtitle_url: 'https://i0.hdslb.com/bfs/subtitle/en-us-empty.json'},
+      {lan: 'en', subtitle_url: 'https://i0.hdslb.com/bfs/subtitle/en-ok.json'},
+      {lan: 'ja', subtitle_url: 'https://i0.hdslb.com/bfs/subtitle/ja.json'},
+    ]}}})};
+    if (u.href === 'https://i0.hdslb.com/bfs/subtitle/en-us-empty.json') return {ok: true, status: 200, json: async () => ({body: []})};
+    if (u.href === 'https://i0.hdslb.com/bfs/subtitle/en-ok.json') return {ok: true, status: 200, json: async () => ({body: [{from: 0, to: 1, content: 'hello'}]})};
+    throw new Error('unexpected ' + url);
+  };
+  const result = await readBilibiliTrack({kind:'bilibili', id:'BV1Abc123xyZ', part:1}, {needCaptions:true, language:'en'}, {fetchImpl});
+  assert.deepEqual(result.cues, [{start: 0, end: 1, text: 'hello'}]);
+  assert.ok(calls.includes('https://i0.hdslb.com/bfs/subtitle/en-us-empty.json'));
+  assert.ok(calls.includes('https://i0.hdslb.com/bfs/subtitle/en-ok.json'));
+  assert.ok(!calls.includes('https://i0.hdslb.com/bfs/subtitle/ja.json'));
+});
+
+test('readBilibiliTrack prefers official CC over ai for same language', async () => {
+  const calls = [];
+  const fetchImpl = async (url) => {
+    const u = new URL(url);
+    calls.push(u.href);
+    if (u.pathname === '/x/web-interface/view') return {ok: true, status: 200, json: async () => ({code: 0, data: {pages: [{page: 1, cid: 9}]}})};
+    if (u.pathname === '/x/player/v2') return {ok: true, status: 200, json: async () => ({code: 0, data: {subtitle: {subtitles: [
+      {lan: 'ai-en', subtitle_url: 'https://i0.hdslb.com/bfs/subtitle/en-ai.json'},
+      {lan: 'en', subtitle_url: 'https://i0.hdslb.com/bfs/subtitle/en-official.json'},
+    ]}}})};
+    if (u.href === 'https://i0.hdslb.com/bfs/subtitle/en-ai.json') return {ok: true, status: 200, json: async () => ({body: [{from: 0, to: 1, content: 'ai'}]})};
+    if (u.href === 'https://i0.hdslb.com/bfs/subtitle/en-official.json') return {ok: true, status: 200, json: async () => ({body: [{from: 0, to: 1, content: 'official'}]})};
+    throw new Error('unexpected ' + url);
+  };
+  const result = await readBilibiliTrack({kind:'bilibili', id:'BV1Abc123xyZ', part:1}, {needCaptions:true, language:'en'}, {fetchImpl});
+  assert.deepEqual(result.cues, [{start: 0, end: 1, text: 'official'}]);
+  assert.deepEqual(calls.filter(c => c.includes('/bfs/subtitle/')), ['https://i0.hdslb.com/bfs/subtitle/en-official.json']);
+});
+
+test('readBilibiliTrack tries next same-language track when first zh-Hans is empty and never requests wrong script', async () => {
+  const calls = [];
+  const fetchImpl = async (url) => {
+    const u = new URL(url);
+    calls.push(u.href);
+    if (u.pathname === '/x/web-interface/view') return {ok: true, status: 200, json: async () => ({code: 0, data: {pages: [{page: 1, cid: 9}]}})};
+    if (u.pathname === '/x/player/v2') return {ok: true, status: 200, json: async () => ({code: 0, data: {subtitle: {subtitles: [
+      {lan: 'zh-Hans', subtitle_url: 'https://i0.hdslb.com/bfs/subtitle/zh-hans-empty.json'},
+      {lan: 'zh-CN', subtitle_url: 'https://i0.hdslb.com/bfs/subtitle/zh-cn-ok.json'},
+      {lan: 'zh-Hant', subtitle_url: 'https://i0.hdslb.com/bfs/subtitle/zh-hant.json'},
+      {lan: 'en', subtitle_url: 'https://i0.hdslb.com/bfs/subtitle/en.json'},
+    ]}}})};
+    if (u.href === 'https://i0.hdslb.com/bfs/subtitle/zh-hans-empty.json') return {ok: true, status: 200, json: async () => ({body: []})};
+    if (u.href === 'https://i0.hdslb.com/bfs/subtitle/zh-cn-ok.json') return {ok: true, status: 200, json: async () => ({body: [{from: 0, to: 1, content: '你好'}]})};
+    throw new Error('unexpected ' + url);
+  };
+  const result = await readBilibiliTrack({kind:'bilibili', id:'BV1Abc123xyZ', part:1}, {needCaptions:true, language:'zh-Hans'}, {fetchImpl});
+  assert.deepEqual(result.cues, [{start: 0, end: 1, text: '你好'}]);
+  assert.ok(calls.includes('https://i0.hdslb.com/bfs/subtitle/zh-hans-empty.json'));
+  assert.ok(calls.includes('https://i0.hdslb.com/bfs/subtitle/zh-cn-ok.json'));
+  assert.ok(!calls.includes('https://i0.hdslb.com/bfs/subtitle/zh-hant.json'));
+  assert.ok(!calls.includes('https://i0.hdslb.com/bfs/subtitle/en.json'));
+});
+
+test('readBilibiliTrack tries next same-language track when first fetch fails', async () => {
+  const calls = [];
+  const fetchImpl = async (url) => {
+    const u = new URL(url);
+    calls.push(u.href);
+    if (u.pathname === '/x/web-interface/view') return {ok: true, status: 200, json: async () => ({code: 0, data: {pages: [{page: 1, cid: 9}]}})};
+    if (u.pathname === '/x/player/v2') return {ok: true, status: 200, json: async () => ({code: 0, data: {subtitle: {subtitles: [
+      {lan: 'en-US', subtitle_url: 'https://i0.hdslb.com/bfs/subtitle/en-us-bad.json'},
+      {lan: 'en', subtitle_url: 'https://i0.hdslb.com/bfs/subtitle/en-ok.json'},
+      {lan: 'ja', subtitle_url: 'https://i0.hdslb.com/bfs/subtitle/ja.json'},
+    ]}}})};
+    if (u.href === 'https://i0.hdslb.com/bfs/subtitle/en-us-bad.json') return {ok: false, status: 500, json: async () => ({})};
+    if (u.href === 'https://i0.hdslb.com/bfs/subtitle/en-ok.json') return {ok: true, status: 200, json: async () => ({body: [{from: 0, to: 1, content: 'hello'}]})};
+    throw new Error('unexpected ' + url);
+  };
+  const result = await readBilibiliTrack({kind:'bilibili', id:'BV1Abc123xyZ', part:1}, {needCaptions:true, language:'en'}, {fetchImpl});
+  assert.deepEqual(result.cues, [{start: 0, end: 1, text: 'hello'}]);
+  assert.ok(!calls.includes('https://i0.hdslb.com/bfs/subtitle/ja.json'));
+});
+
+test('readBilibiliTrack keeps a Japanese error when all matching language tracks fail', async () => {
+  const fetchImpl = async (url) => {
+    const u = new URL(url);
+    if (u.pathname === '/x/web-interface/view') return {ok: true, status: 200, json: async () => ({code: 0, data: {pages: [{page: 1, cid: 9}]}})};
+    if (u.pathname === '/x/player/v2') return {ok: true, status: 200, json: async () => ({code: 0, data: {subtitle: {subtitles: [
+      {lan: 'en-US', subtitle_url: 'https://i0.hdslb.com/bfs/subtitle/en-us-empty.json'},
+      {lan: 'en', subtitle_url: 'https://i0.hdslb.com/bfs/subtitle/en-bad.json'},
+    ]}}})};
+    if (u.href === 'https://i0.hdslb.com/bfs/subtitle/en-us-empty.json') return {ok: true, status: 200, json: async () => ({body: []})};
+    if (u.href === 'https://i0.hdslb.com/bfs/subtitle/en-bad.json') return {ok: false, status: 500, json: async () => ({})};
+    throw new Error('unexpected ' + url);
+  };
+  await assert.rejects(
+    () => readBilibiliTrack({kind:'bilibili', id:'BV1Abc123xyZ', part:1}, {needCaptions:true, language:'en'}, {fetchImpl}),
+    (e) => e instanceof Error && /字幕/.test(e.message)
+  );
+});

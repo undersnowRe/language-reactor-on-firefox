@@ -144,6 +144,52 @@ function captionClock(value,tickRate=10000000,frameRate=30) {
   const clock=/^(?:(\d+):)?(\d{2}):(\d{2})(?:[.,](\d+))?$/.exec(s);
   return clock ? Number(clock[1]||0)*3600+Number(clock[2])*60+Number(clock[3])+Number(`0.${clock[4]||0}`) : null;
 }
+function parseYtTranscriptTime(value) {
+  const s = String(value ?? '').trim();
+  const m = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/.exec(s);
+  if (!m) return null;
+  const h = m[1] ? Number(m[1]) : 0;
+  const min = Number(m[2]);
+  const sec = Number(m[3]);
+  if (min > 59 || sec > 59) return null;
+  return h * 3600 + min * 60 + sec;
+}
+function ytTranscriptLanguageLabels(language) {
+  const labels = {
+    en: ['英語', 'English'],
+    ja: ['日本語', 'Japanese'],
+    'zh-Hans': ['中国語（簡体字）', 'Chinese (Simplified)', '简体中文'],
+    'zh-Hant': ['中国語（繁体字）', 'Chinese (Traditional)', '繁體中文'],
+    ko: ['한국어', 'Korean', '韓国語'],
+    es: ['Español', 'Spanish', 'スペイン語'],
+    fr: ['Français', 'French', 'フランス語'],
+    de: ['Deutsch', 'German', 'ドイツ語']
+  };
+  return labels[language] || null;
+}
+function parseYtTranscriptRows(items, duration) {
+  const rows = [];
+  for (const item of (items || [])) {
+    const start = parseYtTranscriptTime(item?.time);
+    const text = String(item?.text ?? '').replace(/\s+/g, ' ').trim();
+    if (start == null || !text) continue;
+    rows.push({ start, text });
+  }
+  rows.sort((a, b) => a.start - b.start);
+  for (let i=rows.length-1; i>0; i--) {
+    if (rows[i-1].start===rows[i].start) {
+      rows[i-1].text+=' '+rows[i].text;
+      rows.splice(i,1);
+    }
+  }
+  return rows.map((row, i) => {
+    const next = rows[i + 1]?.start;
+    const end = next != null && next > row.start ? next : (Number.isFinite(duration) && duration > row.start ? duration : row.start + 4);
+    return { start: row.start, end, text: row.text };
+  }).filter(c => c.end > c.start && c.text);
+}
+
+
 function parseCaptionDocument(text,format='') {
   const s=String(text).trim();
   if(s.startsWith('{')) {
@@ -831,13 +877,15 @@ function openStudy(){
  star();
  void autoStart();
  async function autoStart(){
+   const adShowing=()=>source.kind==='youtube'&&!!document.getElementById('movie_player')?.matches('.ad-showing, .ad-interrupting');
    if(data[rlKey]===false||rlUserToggled)return;
    const allowed=await browser.runtime.sendMessage({type:'study-start'}).catch(()=>null);
    if(!allowed?.enabled||rlUserToggled||edited||!root.isConnected)return;
    expand(true);
    const limit=Date.now()+15000;
    while(!video()?.readyState&&Date.now()<limit&&root.isConnected&&!edited&&!rlUserToggled)await new Promise(r=>setTimeout(r,250));
-   if(!rlUserToggled&&!edited&&root.isConnected&&(folded||!el('tools').hidden)&&identifySource(location.href)?.key===source.key)await subtitleLoader.load();
+   while(adShowing()&&root.isConnected&&!edited&&!rlUserToggled&&identifySource(location.href)?.key===source.key)await new Promise(r=>setTimeout(r,250));
+   if(!rlUserToggled&&!edited&&root.isConnected&&(folded||!el('tools').hidden)&&identifySource(location.href)?.key===source.key&&!adShowing())await subtitleLoader.load();
  }
  });
  function star(){
@@ -904,11 +952,161 @@ function openStudy(){
  star();
  if(watch&&active)schedule();
  }
+ const nativeCueCache = new Map();
+ // Firefox can throttle timers on video pages. Check visible UI on animation frames too.
+ const ytSleep = ms => new Promise(resolve=>{
+   const until=performance.now()+ms;
+   let frame;
+   const timer=setTimeout(done,ms);
+   function done(){clearTimeout(timer);if(frame)cancelAnimationFrame(frame);resolve()}
+   function tick(){if(performance.now()>=until)done();else frame=requestAnimationFrame(tick)}
+   if(typeof requestAnimationFrame==='function')frame=requestAnimationFrame(tick);
+ });
+ async function ytWaitFor(pred, {timeout=8000, interval=120} = {}) {
+   const start = Date.now();
+   while (true) {
+     if(!root.isConnected||!monoActive()||identifySource(location.href)?.key!==source.key)return null;
+     const v = pred();
+     if (v) return v;
+     if(Date.now()-start>=timeout)return null;
+     await ytSleep(interval);
+   }
+ }
+ function ytVisible(el) {
+   if (!el || !el.isConnected) return false;
+   const r = el.getClientRects?.();
+   if (!r || !r.length) return false;
+   const style = getComputedStyle(el);
+   return style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity || 1) > 0.05;
+ }
+ function ytPanel() {
+   const panels=[...document.querySelectorAll('ytd-engagement-panel-section-list-renderer')];
+   return panels.find(p=>p.getAttribute('visibility')==='ENGAGEMENT_PANEL_VISIBILITY_EXPANDED' && p.querySelector('transcript-segment-view-model')) ||
+     panels.find(p=>p.getAttribute('target-id')==='PAmodern_transcript_view');
+ }
+ function ytPanelRows(panel) {
+   return panel ? Array.from(panel.querySelectorAll('transcript-segment-view-model')) : [];
+ }
+ function ytPanelOpen(panel = ytPanel()) {
+   if (!panel) return false;
+   const vis = panel.getAttribute('visibility');
+   if (vis === 'ENGAGEMENT_PANEL_VISIBILITY_HIDDEN') return false;
+   return ytPanelRows(panel).length > 0 && (vis==='ENGAGEMENT_PANEL_VISIBILITY_EXPANDED' || ytVisible(panel));
+ }
+ function ytMenuLanguage(el) {
+   // YouTube sometimes lays out the label and value without a line break.
+   const text=String(el?.innerText || el?.textContent || '').trim();
+   return text.match(/^(?:言語|Language)\s*[:：]?\s*(.+)$/u)?.[1]?.trim() || '';
+ }
+ function ytFindButton(labels) {
+   const all = Array.from(document.querySelectorAll('button,yt-button-shape button,[role="button"]'));
+   return all.find(btn => labels.includes(String(btn?.innerText ?? btn?.textContent ?? '').trim())) || null;
+ }
+ function ytCurrent() {
+   return source.kind==='youtube' && root.isConnected && monoActive() &&
+     identifySource(location.href)?.key===source.key && !(video()?.closest('.ad-showing,.ad-interrupting'));
+ }
+ function ytReadRows() {
+   return parseYtTranscriptRows(ytPanelRows(ytPanel()).map(row=>({
+     time:row.querySelector('.ytwTranscriptSegmentViewModelTimestamp')?.textContent,
+     text:row.querySelector('span[role="text"]')?.textContent
+   })), video()?.duration);
+ }
+ async function ytStableRows(previous) {
+   // A language change updates the menu before it replaces the old rows.
+   const signature=rows=>JSON.stringify(rows.map(c=>[c.start,c.text]));
+   const before=previous && signature(previous);
+   return ytWaitFor(()=>{
+     const cues=ytReadRows();
+     return cues.length && (!before || signature(cues)!==before) ? cues : null;
+   },{timeout:8000});
+ }
+ const ytSettings='button[aria-label="文字起こしの設定"],button[aria-label="Transcript settings"]';
+ async function ytLanguageItem() {
+  const button=ytPanel()?.querySelector(ytSettings);
+  if (!button || !ytCurrent()) return null;
+  button.click();
+  const item=await ytWaitFor(()=>[...document.querySelectorAll('yt-transcript-settings-view-model yt-list-item-view-model')]
+   .find(el=>ytMenuLanguage(el)),{timeout:3000});
+  if(!item && ytCurrent()) ytPanel()?.querySelector(ytSettings)?.click();
+  return item;
+ }
+ async function ytSwitchLanguage(item,labels,previous) {
+  if (!item || !ytCurrent())return {cues:null,switched:false};
+  item.click();
+  const option=await ytWaitFor(()=>[...document.querySelectorAll('yt-sheet-view-model yt-list-item-view-model')]
+   .find(el=>labels.includes(String(el.innerText || el.textContent).trim())),{timeout:2500});
+  if (!option || !ytCurrent()){
+   if(ytCurrent()) ytPanel()?.querySelector(ytSettings)?.click();
+   return {cues:null,switched:false};
+  }
+  option.click();
+  const cues=await ytStableRows(previous);
+  return {cues,switched:true};
+ }
+ async function readYouTubeTranscript(language) {
+   const desired=ytTranscriptLanguageLabels(language);
+   if(!desired || !ytCurrent())throw Error('文字起こしを利用できません');
+   if(nativeCueCache.has(language))return nativeCueCache.get(language);
+   const wasOpen=ytPanelOpen();
+   if(!wasOpen){
+     const show=await ytWaitFor(()=>ytFindButton(['文字起こしを表示','Show transcript']));
+     if(!show || !ytCurrent())throw Error('文字起こしが見つかりません');
+     show.click();
+   }
+   let original=null,switched=false;
+   try {
+     if(!await ytWaitFor(()=>ytPanelOpen()))throw Error('文字起こしを開けません');
+     const initial=await ytStableRows();
+     if(!initial)throw Error('文字起こしが空です');
+     const item=await ytLanguageItem();
+     original=ytMenuLanguage(item);
+     if(!original||!ytCurrent()){
+      if(item && ytCurrent()) ytPanel()?.querySelector(ytSettings)?.click();
+      throw Error('文字起こしの言語を確認できません');
+     }
+     const originalCode=['en','ja','zh-Hans','zh-Hant','ko','fr','es','de'].find(k=>ytTranscriptLanguageLabels(k).includes(original));
+     if(originalCode)nativeCueCache.set(originalCode,initial);
+     let cues=initial;
+     if(!desired.includes(original)){
+      const next=await ytSwitchLanguage(item,desired,initial);
+      if(next?.switched) switched=true;
+      if(!next?.cues)throw Error('指定言語の文字起こしがありません');
+      cues=next.cues;
+     } else {
+      ytPanel()?.querySelector(ytSettings)?.click();
+     }
+     if(!ytCurrent())throw Error('動画が変わりました');
+     nativeCueCache.set(language,cues);
+     return cues;
+   } finally {
+     if(switched && original && ytCurrent()){
+       try {
+         const item=await ytLanguageItem();
+         if(item && ytMenuLanguage(item)!==original)await ytSwitchLanguage(item,[original],ytReadRows());
+         else if(item)ytPanel()?.querySelector(ytSettings)?.click();
+       } catch {}
+     }
+     if(!wasOpen && root.isConnected && identifySource(location.href)?.key===source.key){
+       ytPanel()?.querySelector('button[aria-label="閉じる"], button[aria-label="Close"]')?.click();
+     }
+   }
+ }
  async function track(language,from='',forceTranslate=false){
- const r=await browser.runtime.sendMessage({type:'study',language,from,forceTranslate,translationMode:from?translationMode:'cc'});
- const cues=(r.cues||parseCaptionDocument(r.text,r.format)).filter(c=>c.end>c.start&&c.text.trim());
- if(!cues.length)throw Error('字幕が空です');
- return cues;
+  const canNative = () => !forceTranslate && ytCurrent() && (translationMode==='auto'||translationMode==='cc'||(translationMode==='machine'&&!from));
+  try {
+   const r=await browser.runtime.sendMessage({type:'study',language,from,forceTranslate,translationMode:from?translationMode:'cc'});
+   const cues=(r.cues||parseCaptionDocument(r.text,r.format)).filter(c=>c.end>c.start&&c.text.trim());
+   if(!cues.length)throw Error('字幕が空です');
+   return cues;
+  } catch (e) {
+   if (!canNative()) throw e;
+   try {
+    return await readYouTubeTranscript(language);
+   } catch {
+    throw e;
+   }
+  }
  }
  const subtitleLoader=createLoader(fetchSubtitles,()=>root.isConnected);
  async function fetchSubtitles(id){

@@ -82,13 +82,25 @@ export function parseBilibiliSubtitleBody(body) {
   }).filter(c => Number.isFinite(c.start) && c.start >= 0 && Number.isFinite(c.end) && c.end > c.start && c.text);
 }
 
-export function selectBilibiliSubtitle(subtitles, wanted) {
+function isAiSubtitle(track) {
+  const lan = String(track?.lan ?? '').trim().toLowerCase();
+  if (lan.startsWith('ai-')) return true;
+  if (track?.type === 1) return true;
+  const aiType = Number(track?.ai_type);
+  return Number.isFinite(aiType) && aiType > 0;
+}
+
+function rankBilibiliSubtitles(subtitles, wanted) {
   const list = Array.isArray(subtitles) ? subtitles : [];
-  const ranked = list
-    .map(s => ({s, score: langScore(s?.lan || s?.key || s?.id || '', wanted)}))
+  return list
+    .map((s, i) => ({s, i, score: langScore(s?.lan || s?.key || s?.id || '', wanted), ai: isAiSubtitle(s)}))
     .filter(x => x.score > 0 && (x.s?.subtitle_url || x.s?.subtitleUrl))
-    .sort((a, b) => b.score - a.score);
-  return ranked[0]?.s ?? null;
+    .sort((a, b) => b.score - a.score || (a.ai === b.ai ? a.i - b.i : (a.ai ? 1 : -1)))
+    .map(x => x.s);
+}
+
+export function selectBilibiliSubtitle(subtitles, wanted) {
+  return rankBilibiliSubtitles(subtitles, wanted)[0] ?? null;
 }
 
 export async function readBilibiliTrack(source, message, {fetchImpl = fetch} = {}) {
@@ -136,19 +148,39 @@ export async function readBilibiliTrack(source, message, {fetchImpl = fetch} = {
 
   const subs = Array.isArray(player.data?.subtitle?.subtitles) ? player.data.subtitle.subtitles : [];
   const wanted = String(message.language ?? '');
-  const chosen = selectBilibiliSubtitle(subs, wanted);
-  if (!chosen) {
+  const candidates = [];
+  const seenUrls = new Set();
+  for (const s of rankBilibiliSubtitles(subs, wanted)) {
+    const raw = String(s?.subtitle_url || s?.subtitleUrl || '').trim();
+    const key = raw.startsWith('//') ? 'https:' + raw : raw;
+    if (!key || seenUrls.has(key)) continue;
+    seenUrls.add(key);
+    candidates.push(s);
+    if (candidates.length >= 4) break;
+  }
+  if (!candidates.length) {
+    if (player.data?.need_login_subtitle === true) {
+      throw err('Bilibiliの字幕を表示するにはBilibiliにログインしてください。');
+    }
     if (!subs.length) throw err('このBilibili動画には字幕がありません。');
     throw err(`Bilibiliに対象言語(${wanted || '未指定'})の字幕がありません。`);
   }
 
-  const url = subtitleUrl(chosen.subtitle_url || chosen.subtitleUrl);
-  const body = await fetchJson(url, {
-    credentials: 'omit',
-    allowHost: allowedSubtitleHost,
-    fetchImpl
-  });
-  const cues = parseBilibiliSubtitleBody(body);
-  if (!cues.length) throw err('Bilibili字幕が空です。');
-  return {cues};
+  let lastError = null;
+  for (const candidate of candidates) {
+    try {
+      const url = subtitleUrl(candidate.subtitle_url || candidate.subtitleUrl);
+      const body = await fetchJson(url, {
+        credentials: 'omit',
+        allowHost: allowedSubtitleHost,
+        fetchImpl
+      });
+      const cues = parseBilibiliSubtitleBody(body);
+      if (cues.length) return {cues};
+      if (!lastError) lastError = err('Bilibili字幕が空です。');
+    } catch (e) {
+      if (!lastError) lastError = e;
+    }
+  }
+  throw lastError || err('Bilibili字幕が空です。');
 }
