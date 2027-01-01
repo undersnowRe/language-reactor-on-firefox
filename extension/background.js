@@ -2,7 +2,8 @@ import {watchFrames,hideControls} from './src/frames.mjs';
 import {frameArea} from './src/pictures.mjs';
 import './src/backup-worker.mjs';
 import {identifySource,validateSegment} from './src/source.mjs';
-import {readBilibiliTrack} from './src/bilibili.mjs';
+import {readBilibiliTrack, parseBilibiliSubtitleBody} from './src/bilibili.mjs';
+import {readBilibiliNativeSubtitle} from './src/bili-native.mjs';
 import {playerOperation} from './src/player.mjs';
 import {mediaMetadata} from './src/metadata.mjs';
 let creating, busy=false, currentJob=null, cancelled=false, autoSession=null;
@@ -536,7 +537,24 @@ browser.tabs.onRemoved.addListener(async tabId=>{
   await browser.action.setBadgeText({text:''}).catch(()=>{});
 });
 async function readTrack(tabId,source,message){
-    if(source?.kind==='bilibili')return await readBilibiliTrack(source,message);
+    if(source?.kind==='bilibili'){
+      if(message?.needCaptions || message?.study){
+        try {
+          const res = await browser.scripting.executeScript({
+            target: {tabId},
+            world: 'ISOLATED',
+            func: readBilibiliNativeSubtitle,
+            args: [source, String(message.language ?? '')]
+          });
+          const native = res?.[0]?.result;
+          if (native && typeof native === 'object' && !Array.isArray(native) && Array.isArray(native.body) && typeof native.lang === 'string') {
+            const cues = parseBilibiliSubtitleBody({body: native.body});
+            if (cues.length) return {cues};
+          }
+        } catch {}
+      }
+      return await readBilibiliTrack(source,message);
+    }
     const mode=message.study?message.translationMode:'auto';
     const force=mode==='machine'||(mode!=='cc'&&message.forceTranslate===true);
     const result=await browser.scripting.executeScript({target:{tabId},world:'MAIN',func:mediaMetadata,args:[message.study?'study':message.needCaptions?'captions':'audio',message.language??'',mode==='cc'?'':message.from||'',force]});

@@ -1,4 +1,4 @@
-# RL Study 1.1.3 — Firefox review
+# RL Study 1.1.4 — Firefox review
 
 ## Firefox AMO
 
@@ -6,7 +6,7 @@ Netflix、YouTube、bilibili の再生バー付近の RL ボタンで字幕学�
 
 YouTube では広告の終了を待ち、通常の字幕を取得できない場合に動画の「文字起こしを表示」を使います。文字起こしと言語メニューのある動画が対象です。言語の切り替え中は YouTube のパネルが一時的に開きます。
 
-bilibili 日本語版の /ja/video/ と /video/ に対応します。中国語の動画では歯車から中国語を選んでください。別配信の字幕が必要です。視聴権限やログイン状態により字幕が取得できないことがあります。動画とパートの識別子を api.bilibili.com に送信し、ログイン状態を利用して字幕一覧を調べます。字幕本体の取得時は Cookie を送信しません。
+bilibili 日本語版の /ja/video/ と /video/ に対応します。原文は中国語（簡体字）が初期値です。歯車から変更でき、他サイトとは別に記憶します。字幕一覧を開くと再生リストが下に移動し、狭い画面では動画の右側に一覧の幅を確保します。別配信の字幕が必要です。視聴権限やログイン状態により字幕が取得できないことがあります。プレーヤーが読み込んだ字幕を優先します。別の言語が必要な場合は字幕メニューを一時的に切り替え、元の言語に戻します。取得できない場合は動画とパートの識別子を api.bilibili.com に送信し、ログイン状態を利用して字幕一覧を調べます。字幕本体の取得時は Cookie を送信しません。
 
 Firefox で about:debugging#/runtime/this-firefox を開き、「一時的なアドオンを読み込む」から extension/manifest.json を選択して動画タブを再読み込みします。Firefox の再起動で一時版は解除されます。
 
@@ -19,7 +19,7 @@ The extension directory contains the readable extension source and unchanged rel
     npm ci
     node build.cjs extension/vendor/jszip.js
     python entities.py
-    python -c "import shutil; shutil.copyfile('entities.js','extension/src/entities.js'); shutil.make_archive('RL-Study-1.1.3','zip','extension')"
+    python -c "import shutil; shutil.copyfile('entities.js','extension/src/entities.js'); shutil.make_archive('RL-Study-1.1.4','zip','extension')"
 
 Compare extracted files using SHA256SUMS. ZIP metadata and ordering can differ. The only build-time downloads are the locked npm packages. No build tool runs in the extension.
 

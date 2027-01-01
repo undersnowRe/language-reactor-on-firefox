@@ -71,3 +71,17 @@ html:has(#rl-study-overlay[data-has-cues]) video::cue {
  background-color:transparent!important;
  text-shadow:none!important;
 }
+
+/* Keep native captions available whenever the study overlay has no active line. */
+body:has(#rl-study-overlay[data-rl-bili-caption]) .bpx-player-container .bpx-player-subtitle-wrap {
+  visibility: hidden !important;
+}
+
+/* Keep the two columns in the same scroll flow while the list is docked. */
+body:has(#rl-study-overlay[data-rl-bili-dock]) #mirror-vdcon .left-container.scroll-sticky {
+  position: relative !important;
+  top: auto !important;
+}
+body:has(#rl-study-overlay[data-rl-bili-dock]) #mirror-vdcon .right-container {
+  overflow-anchor: none;
+}

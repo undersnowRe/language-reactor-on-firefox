@@ -30,11 +30,11 @@ const {firefox}=require('playwright'),assert=require('node:assert/strict');
  return {enabled:n!==5}}},storage:{local:{get:readPrefs,set:savePrefs},onChanged:{addListener(){},removeListener(){}}}};
 
  },n);
- for(const js of ['src/study-subtitles.js','study.js'])await page.addScriptTag({path:'extension/'+js});
+ for(const js of ['vendor/pinyin.js','src/study-subtitles.js','study.js'])await page.addScriptTag({path:'extension/'+js});
  }
  await load(1);await state('on');
  await page.waitForFunction(()=>window.shadow.querySelector('.cue .text')?.title==='テスト',null,{timeout:3500});
- assert.deepEqual(await page.evaluate(()=>requests),['en','ja']);
+ assert.deepEqual(await page.evaluate(()=>requests),[site==='bilibili'?'zh-Hans':'en','ja']);
  for(const toolbar of [false,true]){
    const before=prefs['studyRl:'+site];
    await page.evaluate(()=>shadow.getElementById('x').click());
@@ -49,7 +49,7 @@ const {firefox}=require('playwright'),assert=require('node:assert/strict');
  await btn.click();await state('off');
  await page.evaluate(url=>history.pushState({},'',url),path(2));
  await page.waitForTimeout(1700);await state('off');
- assert.deepEqual(await page.evaluate(()=>requests),['en','ja']);await load(3);await state('off');await page.waitForTimeout(450);await state('off');assert.deepEqual(await page.evaluate(()=>requests),[]);
+ assert.deepEqual(await page.evaluate(()=>requests),[site==='bilibili'?'zh-Hans':'en','ja']);await load(3);await state('off');await page.waitForTimeout(450);await state('off');assert.deepEqual(await page.evaluate(()=>requests),[]);
  await btn.click();await state('on');await load(4);await state('on');
  await btn.click();await state('off');await page.evaluate(()=>send({type:'enable-export-subtitles'}));await state('on');
  assert.equal(prefs['studyRl:'+site],false);
